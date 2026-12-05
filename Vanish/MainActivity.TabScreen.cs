@@ -10,7 +10,7 @@ namespace Vanish;
 public partial class MainActivity
 {
     View tabScreen = null!;
-    ListView tabList = null!;
+    SwipeDismissListView tabList = null!;
     TextView tabsTitle = null!;
     EditText tabsAddress = null!;
     TabListAdapter tabAdapter = null!;
@@ -21,22 +21,18 @@ public partial class MainActivity
     void SetUpTabScreen()
     {
         tabScreen = FindViewById(Resource.Id.tab_screen)!;
-        tabList = FindViewById<ListView>(Resource.Id.tab_list)!;
+        tabList = FindViewById<SwipeDismissListView>(Resource.Id.tab_list)!;
         tabsTitle = FindViewById<TextView>(Resource.Id.tabs_title)!;
         tabsAddress = FindViewById<EditText>(Resource.Id.tabs_address)!;
 
-        tabAdapter = new TabListAdapter(this, tabs, () => current, tab =>
+        tabAdapter = new TabListAdapter(this, tabs, () => current, CloseFromTabScreen, TogglePin);
+        // Swipe a tab row left or right to close it (not the "New tab" footer row).
+        tabList.CanSwipe = position => position < tabs.Count;
+        tabList.Dismissed = position =>
         {
-            if (tabs.Count == 1)
-            {
-                // Closing the last tab leaves a fresh blank one: go straight to it.
-                HideTabScreen();
-                CloseTab(tab);
-                return;
-            }
-            CloseTab(tab);
-            RefreshTabScreen();
-        }, TogglePin);
+            if (position < tabs.Count)
+                CloseFromTabScreen(tabs[position]);
+        };
         // "New tab" row after the last tab. Added before the adapter is set, and as a
         // non-selectable footer so ItemClick positions keep mapping to tabs.
         newTabRow = LayoutInflater.Inflate(Resource.Layout.new_tab_row, tabList, false)!;
@@ -73,6 +69,20 @@ public partial class MainActivity
             tabs[blank].Load(url);
             UpdateAddressText();
         });
+    }
+
+    /// <summary>Close a tab from the list (its close button or a swipe).</summary>
+    void CloseFromTabScreen(BrowserTab tab)
+    {
+        if (tabs.Count == 1)
+        {
+            // Closing the last tab leaves a fresh blank one: go straight to it.
+            HideTabScreen();
+            CloseTab(tab);
+            return;
+        }
+        CloseTab(tab);
+        RefreshTabScreen();
     }
 
     /// <summary>A blank tab nothing has been loaded in yet.</summary>
@@ -142,6 +152,8 @@ public partial class MainActivity
         tabsAddress.Background = fieldBg;
         tabsAddress.SetTextColor(onChrome);
         tabsAddress.SetHintTextColor(hint);
+
+        tabList.SetSwipeColors(new Color(GetColor(Resource.Color.swipe_close)), Color.White);
 
         tabAdapter.NotifyDataSetChanged();
     }

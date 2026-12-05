@@ -6,4 +6,5 @@
     <color name="address_background">#EDEDF0</color>
     <color name="page_background">#FFFFFF</color>
     <color name="accent">#7542E5</color>
+    <color name="swipe_close">#D70022</color>
 </resources>
