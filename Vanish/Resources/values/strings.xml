@@ -9,4 +9,18 @@
     <string name="erase">Erase browsing history</string>
     <string name="erased">Browsing history erased</string>
     <string name="no_app">No app can open this link</string>
+    <string name="open_in_new_tab">Open in new tab</string>
+    <string name="open_in_new_tab_switch">Open in new tab and switch</string>
+    <string name="copy_link">Copy link</string>
+    <string name="share_link">Share link</string>
+    <string name="open_image_in_new_tab">Open image in new tab</string>
+    <string name="copy_image_address">Copy image address</string>
+    <string name="share_image">Share image address</string>
+    <string name="send_email">Send email</string>
+    <string name="copy_email">Copy email address</string>
+    <string name="call">Call</string>
+    <string name="copy_phone">Copy phone number</string>
+    <string name="copied">Copied</string>
+    <string name="link_copied">Link copied</string>
+    <string name="opened_in_new_tab">Opened in new tab</string>
 </resources>

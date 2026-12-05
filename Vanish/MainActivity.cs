@@ -27,7 +27,7 @@ namespace Vanish;
     new[] { Intent.ActionView },
     Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable },
     DataSchemes = new[] { "http", "https" })]
-public class MainActivity : Activity, ITabHost
+public partial class MainActivity : Activity, ITabHost
 {
     const int FileChooserRequest = 1001;
 
@@ -333,20 +333,48 @@ public class MainActivity : Activity, ITabHost
 
     // ---------------------------------------------------------------- tabs
 
-    BrowserTab OpenTab(string? url, bool focusAddress, BrowserTab? opener = null)
+    BrowserTab CreateTab(BrowserTab? opener)
     {
         var tab = new BrowserTab(this, this) { Opener = opener };
         tab.View.SetBackgroundColor(new Color(GetColor(Resource.Color.page_background)));
+        RegisterForContextMenu(tab.View); // long-press menu on links/images
+        return tab;
+    }
 
-        // Tabs opened from a link go right after their opener; others at the end.
-        var index = opener is not null ? tabs.IndexOf(opener) + 1 : tabs.Count;
+    BrowserTab OpenTab(string? url, bool focusAddress, BrowserTab? opener = null, bool background = false)
+    {
+        var tab = CreateTab(opener);
+
+        // Tabs opened from a link go right after their opener (after any siblings it
+        // already opened, so they keep their order); others at the end.
+        int index;
+        if (opener is not null && tabs.IndexOf(opener) is var o && o >= 0)
+        {
+            index = o + 1;
+            while (index < tabs.Count && tabs[index].Opener == opener)
+                index++;
+        }
+        else
+        {
+            index = tabs.Count;
+        }
         tabs.Insert(index, tab);
-        ShowTab(index);
+
+        if (background && current >= 0)
+        {
+            if (index <= current)
+                current++;
+            UpdateChrome();
+        }
+        else
+        {
+            ShowTab(index);
+        }
 
         if (url is not null)
             tab.Load(url);
         UpdateAddressText();
-        if (focusAddress)
+        if (focusAddress && !background)
             ShowKeyboard();
         return tab;
     }
@@ -582,8 +610,7 @@ public class MainActivity : Activity, ITabHost
         ParkFocus();
         tab.Destroy();
 
-        var replacement = new BrowserTab(this, this) { Opener = tab.Opener };
-        replacement.View.SetBackgroundColor(new Color(GetColor(Resource.Color.page_background)));
+        var replacement = CreateTab(tab.Opener);
         tabs[index] = replacement;
         foreach (var t in tabs.Where(t => t.Opener == tab))
             t.Opener = replacement;
