@@ -33,8 +33,10 @@ static class DataWiper
             {
                 foreach (var f in Directory.EnumerateFileSystemEntries(entry))
                 {
-                    // .__override__ holds Debug fast-deployment assemblies.
-                    if (!Path.GetFileName(f).StartsWith(".__override__", StringComparison.Ordinal))
+                    // .__override__ holds Debug fast-deployment assemblies; the pinned-tab
+                    // list is the one piece of state the user asked to keep.
+                    var fileName = Path.GetFileName(f);
+                    if (!fileName.StartsWith(".__override__", StringComparison.Ordinal) && fileName != PinnedTabs.FileName)
                         TryDelete(f);
                 }
                 continue;

@@ -56,20 +56,38 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
-                <EditText
-                    android:id="@+id/address"
+                <!-- Address field with the "keep this tab" pin at its right end. -->
+                <FrameLayout
                     android:layout_width="0dp"
                     android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:hint="@string/address_hint"
-                    android:imeOptions="actionGo|flagNoExtractUi|flagNoPersonalizedLearning"
-                    android:importantForAutofill="no"
-                    android:inputType="textUri"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:selectAllOnFocus="true"
-                    android:singleLine="true"
-                    android:textSize="16sp" />
+                    android:layout_weight="1">
+
+                    <EditText
+                        android:id="@+id/address"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:hint="@string/address_hint"
+                        android:imeOptions="actionGo|flagNoExtractUi|flagNoPersonalizedLearning"
+                        android:importantForAutofill="no"
+                        android:inputType="textUri"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:selectAllOnFocus="true"
+                        android:singleLine="true"
+                        android:textSize="16sp" />
+
+                    <ImageButton
+                        android:id="@+id/pin_button"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="end|center_vertical"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/pin_tab"
+                        android:padding="11dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_pin"
+                        android:visibility="gone" />
+                </FrameLayout>
 
                 <ImageButton
                     android:id="@+id/new_tab"
@@ -90,8 +108,19 @@
         android:layout_height="match_parent"
         android:clickable="true"
         android:focusable="true"
+        android:focusableInTouchMode="true"
         android:orientation="vertical"
         android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tabs_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="4dp"
+            android:textSize="14sp" />
 
         <ListView
             android:id="@+id/tab_list"
@@ -122,23 +151,21 @@
                 android:src="@drawable/ic_back"
                 android:tooltipText="@string/back_to_page" />
 
-            <TextView
-                android:id="@+id/tabs_title"
+            <!-- Typing here opens the result in a new tab. -->
+            <EditText
+                android:id="@+id/tabs_address"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:textSize="18sp" />
-
-            <ImageButton
-                android:id="@+id/tabs_new"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/new_tab"
-                android:src="@drawable/ic_add"
-                android:tooltipText="@string/new_tab" />
+                android:hint="@string/new_tab_address_hint"
+                android:imeOptions="actionGo|flagNoExtractUi|flagNoPersonalizedLearning"
+                android:importantForAutofill="no"
+                android:inputType="textUri"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:singleLine="true"
+                android:textSize="16sp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

@@ -47,6 +47,16 @@
     </LinearLayout>
 
     <ImageButton
+        android:id="@+id/tab_pin"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:focusable="false"
+        android:padding="13dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_pin" />
+
+    <ImageButton
         android:id="@+id/tab_close"
         android:layout_width="48dp"
         android:layout_height="48dp"

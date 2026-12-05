@@ -41,6 +41,7 @@ public partial class MainActivity : Activity, ITabHost
     TextView tabButton = null!;
     EditText address = null!;
     ImageButton newTabButton = null!;
+    ImageButton pinButton = null!;
     GestureDetector swipeDetector = null!;
 
     View? fullscreenView;
@@ -67,6 +68,7 @@ public partial class MainActivity : Activity, ITabHost
         tabButton = FindViewById<TextView>(Resource.Id.tab_button)!;
         address = FindViewById<EditText>(Resource.Id.address)!;
         newTabButton = FindViewById<ImageButton>(Resource.Id.new_tab)!;
+        pinButton = FindViewById<ImageButton>(Resource.Id.pin_button)!;
 
         SetUpWindow();
         SetUpAddressBar();
@@ -74,11 +76,26 @@ public partial class MainActivity : Activity, ITabHost
 
         tabButton.Click += (_, _) => ShowTabScreen();
         newTabButton.Click += (_, _) => OpenTab(null, focusAddress: true);
+        pinButton.Click += (_, _) =>
+        {
+            if (Current is { } tab)
+                TogglePin(tab);
+        };
 
         if (OperatingSystem.IsAndroidVersionAtLeast(33))
             OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackCallback(HandleBack));
 
         ApplyColors();
+
+        // Tabs the user kept from earlier sessions come back in front of the fresh tab
+        // (reachable from the tab list or by swiping), and load only when first shown.
+        foreach (var (savedUrl, savedTitle) in PinnedTabs.Load(this))
+        {
+            var kept = CreateTab(null);
+            kept.Pinned = true;
+            kept.Restore(savedUrl, savedTitle);
+            tabs.Add(kept);
+        }
 
         var url = UrlFromIntent(Intent);
         OpenTab(url, focusAddress: url is null);
@@ -129,6 +146,7 @@ public partial class MainActivity : Activity, ITabHost
         // in-memory state (WebView caches, renderer, JS heaps) outlives the session.
         try
         {
+            PinnedTabs.Save(this, tabs); // the latest addresses/titles of kept tabs
             DataWiper.WipeRuntime(this, tabs.Select(t => t.View));
             foreach (var tab in tabs)
                 tab.Destroy();
@@ -210,6 +228,7 @@ public partial class MainActivity : Activity, ITabHost
         tabButton.SetTextColor(new Color(onChrome));
 
         newTabButton.ImageTintList = ColorStateList.ValueOf(new Color(onChrome));
+        UpdatePinButton();
         ApplyTabScreenColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
@@ -237,9 +256,10 @@ public partial class MainActivity : Activity, ITabHost
 
     // ---------------------------------------------------------------- address bar
 
-    void SetUpAddressBar()
+    /// <summary>Calls <paramref name="submit"/> with the field's text when the keyboard's enter/go key is pressed.</summary>
+    static void OnSubmit(EditText field, Action<string?> submit)
     {
-        address.EditorAction += (_, e) =>
+        field.EditorAction += (_, e) =>
         {
             // Keyboards differ in what their enter key sends despite actionGo: Go, Done
             // (e.g. SwiftKey's tick), Search, Send, Next, or a raw Enter key event.
@@ -252,7 +272,7 @@ public partial class MainActivity : Activity, ITabHost
                     return;
                 }
                 if (key.Action == KeyEventActions.Down)
-                    Navigate(address.Text);
+                    submit(field.Text);
                 e.Handled = true;
                 return;
             }
@@ -260,7 +280,7 @@ public partial class MainActivity : Activity, ITabHost
             if (e.ActionId is ImeAction.Go or ImeAction.Done or ImeAction.Search or ImeAction.Send
                 or ImeAction.Next or ImeAction.Unspecified)
             {
-                Navigate(address.Text);
+                submit(field.Text);
                 e.Handled = true;
             }
             else
@@ -268,6 +288,11 @@ public partial class MainActivity : Activity, ITabHost
                 e.Handled = false;
             }
         };
+    }
+
+    void SetUpAddressBar()
+    {
+        OnSubmit(address, Navigate);
 
         address.FocusChange += (_, e) =>
         {
@@ -276,6 +301,7 @@ public partial class MainActivity : Activity, ITabHost
                 HideKeyboard();
                 UpdateAddressText();
             }
+            UpdatePinButton(); // hidden while typing
         };
 
         // Swipe left/right on the address bar to switch tabs. Only while not editing,
@@ -312,6 +338,41 @@ public partial class MainActivity : Activity, ITabHost
     {
         if (!address.HasFocus)
             address.Text = Current?.Url ?? "";
+    }
+
+    void TogglePin(BrowserTab tab)
+    {
+        if (tab.Url.Length == 0)
+            return;
+        tab.Pinned = !tab.Pinned;
+        PinnedTabs.Save(this, tabs);
+        UpdatePinButton();
+        if (TabScreenVisible)
+            tabAdapter.NotifyDataSetChanged();
+        Toast.MakeText(this, tab.Pinned ? Resource.String.tab_pinned : Resource.String.tab_unpinned, ToastLength.Short)!.Show();
+    }
+
+    /// <summary>The pin at the end of the address field: shown for a page (not a blank tab, not while typing).</summary>
+    void UpdatePinButton()
+    {
+        var tab = Current;
+        var show = tab is not null && tab.Url.Length > 0 && !address.HasFocus;
+        pinButton.Visibility = show ? ViewStates.Visible : ViewStates.Gone;
+
+        // Keep the address text clear of the pin.
+        var density = Resources!.DisplayMetrics!.Density;
+        var end = (int)((show ? 44 : 16) * density);
+        if (address.PaddingEnd != end)
+            address.SetPaddingRelative(address.PaddingStart, address.PaddingTop, end, address.PaddingBottom);
+
+        if (tab is null)
+            return;
+        pinButton.SetImageResource(tab.Pinned ? Resource.Drawable.ic_pin_filled : Resource.Drawable.ic_pin);
+        pinButton.ImageTintList = ColorStateList.ValueOf(new Color(GetColor(tab.Pinned ? Resource.Color.accent : Resource.Color.chrome_hint)));
+        var label = GetString(tab.Pinned ? Resource.String.unpin_tab : Resource.String.pin_tab);
+        pinButton.ContentDescription = label;
+        if (OperatingSystem.IsAndroidVersionAtLeast(26))
+            pinButton.TooltipText = label;
     }
 
     void ShowKeyboard()
@@ -393,6 +454,8 @@ public partial class MainActivity : Activity, ITabHost
             t.Opener = null;
         ParkFocus();
         tab.Destroy();
+        if (tab.Pinned)
+            PinnedTabs.Save(this, tabs); // closing a kept tab stops keeping it
 
         if (tabs.Count == 0)
         {
@@ -427,6 +490,7 @@ public partial class MainActivity : Activity, ITabHost
         current = index;
         var tab = tabs[index];
         webContainer.AddView(tab.View);
+        tab.EnsureLoaded(); // a kept tab from last time loads on first view
         tab.View.OnResume();
         if (!editing)
             tab.View.RequestFocus();
@@ -489,6 +553,7 @@ public partial class MainActivity : Activity, ITabHost
         tabButton.ContentDescription = GetString(Resource.String.tab_count, count);
         UpdateAddressText();
         UpdateProgress();
+        UpdatePinButton();
     }
 
     void UpdateProgress()
@@ -509,7 +574,7 @@ public partial class MainActivity : Activity, ITabHost
         }
         if (TabScreenVisible)
         {
-            HideTabScreen();
+            TabScreenBack();
             return;
         }
         if (address.HasFocus)
@@ -544,10 +609,13 @@ public partial class MainActivity : Activity, ITabHost
     {
         if (TabScreenVisible)
             tabAdapter.NotifyDataSetChanged(); // titles/favicons arriving for any tab
+        if (tab.Pinned)
+            PinnedTabs.Save(this, tabs); // a kept tab follows its navigation (writes only on change)
         if (tab != Current)
             return;
         UpdateAddressText();
         UpdateProgress();
+        UpdatePinButton();
     }
 
     void ITabHost.OnNewWindowRequested(BrowserTab opener, Android.OS.Message resultMsg)
@@ -572,6 +640,7 @@ public partial class MainActivity : Activity, ITabHost
         tab.Destroy();
 
         var replacement = CreateTab(tab.Opener);
+        replacement.Pinned = tab.Pinned;
         tabs[index] = replacement;
         foreach (var t in tabs.Where(t => t.Opener == tab))
             t.Opener = replacement;

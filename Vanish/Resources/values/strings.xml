@@ -2,6 +2,7 @@
     <string name="app_name">Vanish</string>
     <string name="address_hint">Search or enter address</string>
     <string name="new_tab">New tab</string>
+    <string name="new_tab_address_hint">Search or enter address in a new tab</string>
     <string name="back_to_page">Back to page</string>
     <plurals name="tab_count_title">
         <item quantity="one">%d tab</item>
@@ -24,4 +25,8 @@
     <string name="copied">Copied</string>
     <string name="link_copied">Link copied</string>
     <string name="opened_in_new_tab">Opened in new tab</string>
+    <string name="pin_tab">Keep tab after closing</string>
+    <string name="unpin_tab">Stop keeping tab</string>
+    <string name="tab_pinned">Tab will reopen next time</string>
+    <string name="tab_unpinned">Tab will close with the app</string>
 </resources>

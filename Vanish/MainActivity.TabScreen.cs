@@ -1,5 +1,6 @@
 using Android.Content.Res;
 using Android.Graphics;
+using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
 
@@ -12,7 +13,7 @@ public partial class MainActivity
     ListView tabList = null!;
     TextView tabsTitle = null!;
     ImageButton tabsBack = null!;
-    ImageButton tabsNew = null!;
+    EditText tabsAddress = null!;
     TabListAdapter tabAdapter = null!;
     View newTabRow = null!;
 
@@ -24,7 +25,7 @@ public partial class MainActivity
         tabList = FindViewById<ListView>(Resource.Id.tab_list)!;
         tabsTitle = FindViewById<TextView>(Resource.Id.tabs_title)!;
         tabsBack = FindViewById<ImageButton>(Resource.Id.tabs_back)!;
-        tabsNew = FindViewById<ImageButton>(Resource.Id.tabs_new)!;
+        tabsAddress = FindViewById<EditText>(Resource.Id.tabs_address)!;
 
         tabAdapter = new TabListAdapter(this, tabs, () => current, tab =>
         {
@@ -37,7 +38,7 @@ public partial class MainActivity
             }
             CloseTab(tab);
             RefreshTabScreen();
-        });
+        }, TogglePin);
         // "New tab" row after the last tab. Added before the adapter is set, and as a
         // non-selectable footer so ItemClick positions keep mapping to tabs.
         newTabRow = LayoutInflater.Inflate(Resource.Layout.new_tab_row, tabList, false)!;
@@ -56,20 +57,41 @@ public partial class MainActivity
         };
 
         tabsBack.Click += (_, _) => HideTabScreen();
-        tabsNew.Click += (_, _) =>
+
+        // Whatever is typed in the tab screen's field opens in a new tab, or in a blank
+        // tab that's already open (like the one every launch starts with).
+        OnSubmit(tabsAddress, input =>
         {
+            var url = AddressInput.ToUrl(input);
+            if (url.Length == 0)
+                return;
+            HideKeyboard();
             HideTabScreen();
-            OpenTab(null, focusAddress: true);
-        };
+            var blank = Current is { } cur && IsUnused(cur) ? current : tabs.FindIndex(IsUnused);
+            if (blank < 0)
+            {
+                OpenTab(url, focusAddress: false);
+                return;
+            }
+            SwitchTo(blank, 0);
+            tabs[blank].Load(url);
+            UpdateAddressText();
+        });
     }
+
+    /// <summary>A blank tab nothing has been loaded in yet.</summary>
+    static bool IsUnused(BrowserTab tab) => tab.Url.Length == 0 && !tab.View.CanGoBack();
 
     void ShowTabScreen()
     {
         address.ClearFocus();
         HideKeyboard();
         RefreshTabScreen();
+        tabsAddress.Text = "";
         tabScreen.Alpha = 0f;
         tabScreen.Visibility = ViewStates.Visible;
+        // Keep focus off the new-tab field (and the keyboard down) until it's tapped.
+        tabScreen.RequestFocus();
         tabScreen.Animate()!.Alpha(1f).SetDuration(120).Start();
         tabList.SetSelection(Math.Max(0, current));
     }
@@ -78,8 +100,27 @@ public partial class MainActivity
     {
         if (!TabScreenVisible)
             return;
+        if (tabsAddress.HasFocus)
+        {
+            HideKeyboard();
+            tabsAddress.ClearFocus();
+        }
+        tabsAddress.Text = "";
         tabScreen.Animate()!.Cancel();
         tabScreen.Visibility = ViewStates.Gone;
+    }
+
+    /// <summary>Back on the tab screen: first leave the new-tab field, then the screen.</summary>
+    void TabScreenBack()
+    {
+        if (tabsAddress.HasFocus)
+        {
+            HideKeyboard();
+            tabsAddress.Text = "";
+            tabScreen.RequestFocus();
+            return;
+        }
+        HideTabScreen();
     }
 
     void RefreshTabScreen()
@@ -92,12 +133,21 @@ public partial class MainActivity
     {
         var chrome = new Color(GetColor(Resource.Color.chrome_background));
         var onChrome = new Color(GetColor(Resource.Color.chrome_foreground));
+        var hint = new Color(GetColor(Resource.Color.chrome_hint));
         tabScreen.SetBackgroundColor(chrome);
-        tabsTitle.SetTextColor(onChrome);
+        tabsTitle.SetTextColor(hint);
         tabsBack.ImageTintList = ColorStateList.ValueOf(onChrome);
-        tabsNew.ImageTintList = ColorStateList.ValueOf(onChrome);
         newTabRow.FindViewById<ImageView>(Resource.Id.new_tab_row_icon)!.ImageTintList = ColorStateList.ValueOf(onChrome);
         newTabRow.FindViewById<TextView>(Resource.Id.new_tab_row_text)!.SetTextColor(onChrome);
+
+        // Same pill as the browser's address bar.
+        var fieldBg = new GradientDrawable();
+        fieldBg.SetColor(GetColor(Resource.Color.address_background));
+        fieldBg.SetCornerRadius(22 * Resources!.DisplayMetrics!.Density);
+        tabsAddress.Background = fieldBg;
+        tabsAddress.SetTextColor(onChrome);
+        tabsAddress.SetHintTextColor(hint);
+
         tabAdapter.NotifyDataSetChanged();
     }
 }

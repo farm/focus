@@ -62,21 +62,45 @@ sealed class BrowserTab
     /// <summary>Current URL, or empty for a blank tab.</summary>
     public string Url => url;
 
-    public string Title
+    /// <summary>Marked by the user to be reopened on the next launch.</summary>
+    public bool Pinned { get; set; }
+
+    /// <summary>The page's own title, or the saved one for a restored tab not loaded yet, or "".</summary>
+    public string PageTitle
     {
         get
         {
             var title = View.Title;
             if (!string.IsNullOrWhiteSpace(title) && title != "about:blank" && title != url)
                 return title;
-            return url.Length > 0 ? url : "";
+            return savedTitle;
         }
     }
 
     public bool IsDestroyed { get; private set; }
 
+    string? pendingUrl;
+    string savedTitle = "";
+
     internal void SetUrl(string? value) =>
         url = value is null or "about:blank" ? "" : value;
+
+    /// <summary>A tab brought back from the last session: shows its address and title but loads only when first shown.</summary>
+    public void Restore(string address, string title)
+    {
+        SetUrl(address);
+        pendingUrl = address;
+        savedTitle = title;
+    }
+
+    public void EnsureLoaded()
+    {
+        if (pendingUrl is { } pending)
+        {
+            pendingUrl = null;
+            Load(pending);
+        }
+    }
 
     public void Load(string address)
     {

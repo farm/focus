@@ -44,13 +44,16 @@ sealed class TabListAdapter : BaseAdapter<BrowserTab>
     readonly IReadOnlyList<BrowserTab> tabs;
     readonly Func<int> currentIndex;
     readonly Action<BrowserTab> onClose;
+    readonly Action<BrowserTab> onTogglePin;
 
-    public TabListAdapter(Context context, IReadOnlyList<BrowserTab> tabs, Func<int> currentIndex, Action<BrowserTab> onClose)
+    public TabListAdapter(Context context, IReadOnlyList<BrowserTab> tabs, Func<int> currentIndex,
+        Action<BrowserTab> onClose, Action<BrowserTab> onTogglePin)
     {
         this.context = context;
         this.tabs = tabs;
         this.currentIndex = currentIndex;
         this.onClose = onClose;
+        this.onTogglePin = onTogglePin;
     }
 
     public override BrowserTab this[int position] => tabs[position];
@@ -65,6 +68,7 @@ sealed class TabListAdapter : BaseAdapter<BrowserTab>
         var icon = view.FindViewById<ImageView>(Resource.Id.tab_icon)!;
         var title = view.FindViewById<TextView>(Resource.Id.tab_title)!;
         var url = view.FindViewById<TextView>(Resource.Id.tab_url)!;
+        var pin = view.FindViewById<ImageButton>(Resource.Id.tab_pin)!;
         var close = view.FindViewById<ImageButton>(Resource.Id.tab_close)!;
 
         // Colours are read on every bind so rows follow a live light/dark switch.
@@ -90,6 +94,13 @@ sealed class TabListAdapter : BaseAdapter<BrowserTab>
         url.SetTextColor(secondary);
         url.Visibility = tab.Url.Length > 0 ? ViewStates.Visible : ViewStates.Gone;
 
+        // Blank tabs have nothing to keep; leave the space so rows stay aligned.
+        pin.Visibility = tab.Url.Length > 0 ? ViewStates.Visible : ViewStates.Invisible;
+        pin.SetImageResource(tab.Pinned ? Resource.Drawable.ic_pin_filled : Resource.Drawable.ic_pin);
+        pin.ImageTintList = ColorStateList.ValueOf(tab.Pinned ? new Color(context.GetColor(Resource.Color.accent)) : secondary);
+        pin.ContentDescription = context.GetString(tab.Pinned ? Resource.String.unpin_tab : Resource.String.pin_tab);
+        pin.SetOnClickListener(new ClickListener(() => onTogglePin(tab)));
+
         close.ImageTintList = ColorStateList.ValueOf(secondary);
         close.ContentDescription = context.GetString(Resource.String.close_tab, new Java.Lang.String(title.Text ?? ""));
         close.SetOnClickListener(new ClickListener(() => onClose(tab)));
@@ -114,8 +125,8 @@ sealed class TabListAdapter : BaseAdapter<BrowserTab>
     /// <summary>Page title, else the site's host, else "New tab" for a blank tab.</summary>
     string DisplayTitle(BrowserTab tab)
     {
-        var pageTitle = tab.View.Title;
-        if (!string.IsNullOrWhiteSpace(pageTitle) && pageTitle != "about:blank" && pageTitle != tab.Url)
+        var pageTitle = tab.PageTitle;
+        if (pageTitle.Length > 0)
             return pageTitle;
         var host = tab.Url.Length > 0 ? Android.Net.Uri.Parse(tab.Url)?.Host : null;
         return !string.IsNullOrEmpty(host) ? host : context.GetString(Resource.String.new_tab);
