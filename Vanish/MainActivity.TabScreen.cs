@@ -14,6 +14,7 @@ public partial class MainActivity
     ImageButton tabsBack = null!;
     ImageButton tabsNew = null!;
     TabListAdapter tabAdapter = null!;
+    View newTabRow = null!;
 
     bool TabScreenVisible => tabScreen.Visibility == ViewStates.Visible;
 
@@ -37,6 +38,15 @@ public partial class MainActivity
             CloseTab(tab);
             RefreshTabScreen();
         });
+        // "New tab" row after the last tab. Added before the adapter is set, and as a
+        // non-selectable footer so ItemClick positions keep mapping to tabs.
+        newTabRow = LayoutInflater.Inflate(Resource.Layout.new_tab_row, tabList, false)!;
+        newTabRow.Click += (_, _) =>
+        {
+            HideTabScreen();
+            OpenTab(null, focusAddress: true);
+        };
+        tabList.AddFooterView(newTabRow, null, false);
         tabList.Adapter = tabAdapter;
         tabList.ItemClick += (_, e) =>
         {
@@ -86,6 +96,8 @@ public partial class MainActivity
         tabsTitle.SetTextColor(onChrome);
         tabsBack.ImageTintList = ColorStateList.ValueOf(onChrome);
         tabsNew.ImageTintList = ColorStateList.ValueOf(onChrome);
+        newTabRow.FindViewById<ImageView>(Resource.Id.new_tab_row_icon)!.ImageTintList = ColorStateList.ValueOf(onChrome);
+        newTabRow.FindViewById<TextView>(Resource.Id.new_tab_row_text)!.SetTextColor(onChrome);
         tabAdapter.NotifyDataSetChanged();
     }
 }
