@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="chrome_background">#FFFFFF</color>
+    <color name="chrome_foreground">#15141A</color>
+    <color name="chrome_hint">#6B6A70</color>
+    <color name="address_background">#EDEDF0</color>
+    <color name="page_background">#FFFFFF</color>
+    <color name="accent">#7542E5</color>
+</resources>

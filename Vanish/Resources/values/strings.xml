@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Vanish</string>
+    <string name="address_hint">Search or enter address</string>
+    <string name="tabs">Tabs</string>
+    <string name="new_tab">New tab</string>
+    <string name="done">Done</string>
+    <string name="close_tab">Close %1$s</string>
+    <string name="tab_count">%1$d open tabs. Tap to show tabs, long-press for a new tab</string>
+    <string name="erase">Erase browsing history</string>
+    <string name="erased">Browsing history erased</string>
+    <string name="no_app">No app can open this link</string>
+</resources>

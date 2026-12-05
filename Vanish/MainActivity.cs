@@ -1,0 +1,701 @@
+using Android.Content;
+using Android.Content.PM;
+using Android.Content.Res;
+using Android.Graphics;
+using Android.Graphics.Drawables;
+using Android.Runtime;
+using Android.Views;
+using Android.Views.InputMethods;
+using Android.Webkit;
+using Android.Widget;
+
+namespace Vanish;
+
+[Activity(
+    Label = "@string/app_name",
+    MainLauncher = true,
+    Exported = true,
+    Theme = "@style/AppTheme",
+    LaunchMode = LaunchMode.SingleTask,
+    WindowSoftInputMode = SoftInput.AdjustResize,
+    // Handle these ourselves so tabs (live WebViews) survive rotation, resizing and
+    // light/dark switches. Nothing is ever saved to a Bundle.
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
+                           ConfigChanges.SmallestScreenSize | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden |
+                           ConfigChanges.Navigation | ConfigChanges.UiMode | ConfigChanges.Density)]
+[IntentFilter(
+    new[] { Intent.ActionView },
+    Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable },
+    DataSchemes = new[] { "http", "https" })]
+public class MainActivity : Activity, ITabHost
+{
+    const int FileChooserRequest = 1001;
+
+    readonly List<BrowserTab> tabs = new();
+    int current = -1;
+
+    View root = null!;
+    FrameLayout webContainer = null!;
+    View bottomBar = null!;
+    ProgressBar progress = null!;
+    TextView tabButton = null!;
+    EditText address = null!;
+    ImageButton eraseButton = null!;
+    GestureDetector swipeDetector = null!;
+
+    View? fullscreenView;
+    WebChromeClient.ICustomViewCallback? fullscreenCallback;
+    IValueCallback? fileCallback;
+
+    BrowserTab? Current => current >= 0 && current < tabs.Count ? tabs[current] : null;
+
+    bool IsNight => (Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        // Deliberately ignore any saved state: a fresh start every time.
+        base.OnCreate(null);
+
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+            SetRecentsScreenshotEnabled(false); // don't leak page content into the Recents thumbnail
+
+        SetContentView(Resource.Layout.activity_main);
+        root = FindViewById(Resource.Id.root)!;
+        webContainer = FindViewById<FrameLayout>(Resource.Id.web_container)!;
+        bottomBar = FindViewById(Resource.Id.bottom_bar)!;
+        progress = FindViewById<ProgressBar>(Resource.Id.progress)!;
+        tabButton = FindViewById<TextView>(Resource.Id.tab_button)!;
+        address = FindViewById<EditText>(Resource.Id.address)!;
+        eraseButton = FindViewById<ImageButton>(Resource.Id.erase)!;
+
+        SetUpWindow();
+        SetUpAddressBar();
+
+        tabButton.Click += (_, _) => ShowTabSelector();
+        tabButton.LongClick += (_, _) => OpenTab(null, focusAddress: true);
+        eraseButton.Click += (_, _) => EraseEverything();
+
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+            OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackCallback(HandleBack));
+
+        ApplyColors();
+
+        var url = UrlFromIntent(Intent);
+        OpenTab(url, focusAddress: url is null);
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        var url = UrlFromIntent(intent);
+        if (url is not null)
+            OpenTab(url, focusAddress: false);
+    }
+
+    static string? UrlFromIntent(Intent? intent)
+    {
+        if (intent?.Action != Intent.ActionView)
+            return null;
+        var scheme = intent.Data?.Scheme?.ToLowerInvariant();
+        return scheme is "http" or "https" ? intent.DataString : null;
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        Current?.View.OnResume();
+        Current?.View.ResumeTimers();
+    }
+
+    protected override void OnPause()
+    {
+        Current?.View.OnPause();
+        Current?.View.PauseTimers();
+        base.OnPause();
+    }
+
+    protected override void OnDestroy()
+    {
+        if (!IsFinishing)
+        {
+            base.OnDestroy();
+            return;
+        }
+
+        // The app is being closed: erase everything, then end the process so no
+        // in-memory state (WebView caches, renderer, JS heaps) outlives the session.
+        try
+        {
+            DataWiper.WipeRuntime(this, tabs.Select(t => t.View));
+            foreach (var tab in tabs)
+                tab.Destroy();
+            tabs.Clear();
+            DataWiper.WipeDisk(this);
+        }
+        catch (Exception ex)
+        {
+            Android.Util.Log.Warn("Vanish", $"Wipe on exit failed: {ex}");
+        }
+
+        base.OnDestroy();
+        Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
+    }
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        ApplyColors(); // light/dark may have changed
+    }
+
+    // ---------------------------------------------------------------- window & theme
+
+    void SetUpWindow()
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            // Draw edge-to-edge on every version that supports it (Android 15+ enforces
+            // it anyway) and pad for system bars + keyboard ourselves.
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
+            {
+#pragma warning disable CA1422 // only called below 35, where it is still the way to opt in
+                Window!.SetDecorFitsSystemWindows(false);
+#pragma warning restore CA1422
+            }
+            root.SetOnApplyWindowInsetsListener(new InsetsListener(ApplyInsets));
+            // We paint behind the bars ourselves; the system's contrast scrim would keep
+            // the launch theme's colour and look wrong after a light/dark switch.
+            Window!.NavigationBarContrastEnforced = false;
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("android30.0")]
+    static WindowInsets ApplyInsets(View v, WindowInsets insets)
+    {
+        var bars = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+        var ime = insets.GetInsets(WindowInsets.Type.Ime());
+        v.SetPadding(bars.Left, bars.Top, bars.Right, Math.Max(bars.Bottom, ime.Bottom));
+        return WindowInsets.Consumed!;
+    }
+
+#pragma warning disable CA1422 // status/nav bar colour & SystemUiVisibility: only used where still effective
+    void ApplyColors()
+    {
+        var chrome = GetColor(Resource.Color.chrome_background);
+        var onChrome = GetColor(Resource.Color.chrome_foreground);
+        var field = GetColor(Resource.Color.address_background);
+        var hint = GetColor(Resource.Color.chrome_hint);
+        var accent = GetColor(Resource.Color.accent);
+        var page = GetColor(Resource.Color.page_background);
+        var density = Resources!.DisplayMetrics!.Density;
+
+        root.SetBackgroundColor(new Color(chrome));
+        bottomBar.SetBackgroundColor(new Color(chrome));
+        webContainer.SetBackgroundColor(new Color(page));
+
+        var fieldBg = new GradientDrawable();
+        fieldBg.SetColor(field);
+        fieldBg.SetCornerRadius(22 * density);
+        address.Background = fieldBg;
+        address.SetTextColor(new Color(onChrome));
+        address.SetHintTextColor(new Color(hint));
+
+        var counter = new GradientDrawable();
+        counter.SetStroke((int)Math.Round(2 * density), new Color(onChrome));
+        counter.SetCornerRadius(5 * density);
+        var inset = (int)(10 * density);
+        tabButton.Background = new InsetDrawable(counter, inset);
+        tabButton.SetTextColor(new Color(onChrome));
+
+        eraseButton.ImageTintList = ColorStateList.ValueOf(new Color(onChrome));
+        progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
+        progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
+
+        foreach (var tab in tabs)
+            tab.View.SetBackgroundColor(new Color(page));
+
+        var light = !IsNight;
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            var lightBars = (int)(WindowInsetsControllerAppearance.LightStatusBars | WindowInsetsControllerAppearance.LightNavigationBars);
+            Window!.InsetsController?.SetSystemBarsAppearance(light ? lightBars : 0, lightBars);
+        }
+        else
+        {
+            Window!.SetStatusBarColor(new Color(chrome));
+            Window.SetNavigationBarColor(new Color(chrome));
+            var flags = SystemUiFlags.LightStatusBar | (OperatingSystem.IsAndroidVersionAtLeast(26) ? SystemUiFlags.LightNavigationBar : 0);
+            var vis = Window.DecorView.SystemUiFlags;
+            Window.DecorView.SystemUiFlags = light ? vis | flags : vis & ~flags;
+        }
+    }
+#pragma warning restore CA1422
+
+    int DialogTheme => IsNight
+        ? Android.Resource.Style.ThemeDeviceDefaultDialogAlert
+        : Android.Resource.Style.ThemeDeviceDefaultLightDialogAlert;
+
+    // ---------------------------------------------------------------- address bar
+
+    void SetUpAddressBar()
+    {
+        address.EditorAction += (_, e) =>
+        {
+            var enter = e.Event is { KeyCode: Keycode.Enter, Action: KeyEventActions.Down };
+            if (e.ActionId == ImeAction.Go || enter)
+            {
+                Navigate(address.Text);
+                e.Handled = true;
+            }
+            else
+            {
+                e.Handled = false;
+            }
+        };
+
+        address.FocusChange += (_, e) =>
+        {
+            if (!e.HasFocus)
+            {
+                HideKeyboard();
+                UpdateAddressText();
+            }
+        };
+
+        // Swipe left/right on the address bar to switch tabs. Only while not editing,
+        // so text selection/cursor dragging keep working when the field has focus.
+        swipeDetector = new GestureDetector(this, new SwipeListener(this, SwipeTabs));
+        address.Touch += (_, e) =>
+        {
+            var ev = e.Event!;
+            if (!address.HasFocus && swipeDetector.OnTouchEvent(ev) && ev.Action == MotionEventActions.Up)
+            {
+                // Consumed as a swipe: cancel the touch so the field doesn't also take focus.
+                var cancel = MotionEvent.Obtain(ev)!;
+                cancel.Action = MotionEventActions.Cancel;
+                address.OnTouchEvent(cancel);
+                cancel.Recycle();
+                e.Handled = true;
+                return;
+            }
+            e.Handled = false;
+        };
+    }
+
+    void Navigate(string? input)
+    {
+        var url = AddressInput.ToUrl(input);
+        if (url.Length == 0 || Current is not { } tab)
+            return;
+        tab.Load(url);
+        address.ClearFocus();
+        tab.View.RequestFocus();
+    }
+
+    void UpdateAddressText()
+    {
+        if (!address.HasFocus)
+            address.Text = Current?.Url ?? "";
+    }
+
+    void ShowKeyboard()
+    {
+        address.RequestFocus();
+        // Give a just-dismissed dialog time to hand window focus back.
+        address.PostDelayed(() =>
+        {
+            address.RequestFocus();
+            var imm = (InputMethodManager?)GetSystemService(InputMethodService);
+            imm?.ShowSoftInput(address, ShowFlags.Implicit);
+        }, 150);
+    }
+
+    void HideKeyboard()
+    {
+        var imm = (InputMethodManager?)GetSystemService(InputMethodService);
+        imm?.HideSoftInputFromWindow(address.WindowToken, HideSoftInputFlags.None);
+    }
+
+    // ---------------------------------------------------------------- tabs
+
+    BrowserTab OpenTab(string? url, bool focusAddress, BrowserTab? opener = null)
+    {
+        var tab = new BrowserTab(this, this) { Opener = opener };
+        tab.View.SetBackgroundColor(new Color(GetColor(Resource.Color.page_background)));
+
+        // Tabs opened from a link go right after their opener; others at the end.
+        var index = opener is not null ? tabs.IndexOf(opener) + 1 : tabs.Count;
+        tabs.Insert(index, tab);
+        ShowTab(index);
+
+        if (url is not null)
+            tab.Load(url);
+        UpdateAddressText();
+        if (focusAddress)
+            ShowKeyboard();
+        return tab;
+    }
+
+    void CloseTab(BrowserTab tab)
+    {
+        var index = tabs.IndexOf(tab);
+        if (index < 0)
+            return;
+
+        var wasCurrent = index == current;
+        var opener = tab.Opener;
+        tabs.RemoveAt(index);
+        foreach (var t in tabs.Where(t => t.Opener == tab))
+            t.Opener = null;
+        ParkFocus();
+        tab.Destroy();
+
+        if (tabs.Count == 0)
+        {
+            current = -1;
+            OpenTab(null, focusAddress: true);
+            return;
+        }
+
+        if (wasCurrent)
+        {
+            var next = opener is not null && tabs.Contains(opener) ? tabs.IndexOf(opener) : Math.Min(index, tabs.Count - 1);
+            current = -1;
+            ShowTab(next);
+        }
+        else
+        {
+            if (index < current)
+                current--;
+            UpdateChrome();
+        }
+    }
+
+    void ShowTab(int index)
+    {
+        var previous = Current;
+        if (previous is not null && !previous.IsDestroyed && index != current)
+            previous.View.OnPause();
+
+        var editing = address.HasFocus;
+        ParkFocus();
+        webContainer.RemoveAllViews();
+        current = index;
+        var tab = tabs[index];
+        webContainer.AddView(tab.View);
+        tab.View.OnResume();
+        if (!editing)
+            tab.View.RequestFocus();
+        UpdateChrome();
+    }
+
+    /// <summary>
+    /// Removing the focused WebView would hand focus to the next focusable view, the
+    /// address bar, which would select its text and stop it tracking the page. Park
+    /// focus on the page container first (unless the user is typing in the bar).
+    /// </summary>
+    void ParkFocus()
+    {
+        if (!address.HasFocus)
+            webContainer.RequestFocus();
+    }
+
+    void SwipeTabs(int direction)
+    {
+        var target = current + direction;
+        if (target < 0 || target >= tabs.Count)
+        {
+            // Nothing there: a small nudge so the gesture still feels acknowledged.
+            var nudge = -direction * 24 * Resources!.DisplayMetrics!.Density;
+            webContainer.Animate()!.TranslationX(nudge).SetDuration(90)
+                .WithEndAction(new Java.Lang.Runnable(() => webContainer.Animate()!.TranslationX(0).SetDuration(120).Start()))!
+                .Start();
+            return;
+        }
+        SwitchTo(target, direction);
+    }
+
+    /// <summary>Switch tabs, sliding the page in the swipe direction (+1 = next, -1 = previous, 0 = no animation).</summary>
+    void SwitchTo(int index, int direction)
+    {
+        if (index == current)
+            return;
+        var width = webContainer.Width;
+        if (direction == 0 || width == 0)
+        {
+            ShowTab(index);
+            return;
+        }
+
+        webContainer.Animate()!.Cancel();
+        webContainer.Animate()!.TranslationX(-direction * width).SetDuration(110)
+            .WithEndAction(new Java.Lang.Runnable(() =>
+            {
+                ShowTab(index);
+                webContainer.TranslationX = direction * width;
+                webContainer.Animate()!.TranslationX(0).SetDuration(150).Start();
+            }))!
+            .Start();
+    }
+
+    void UpdateChrome()
+    {
+        var count = tabs.Count;
+        tabButton.Text = count > 99 ? "∞" : count.ToString();
+        tabButton.ContentDescription = GetString(Resource.String.tab_count, count);
+        UpdateAddressText();
+        UpdateProgress();
+    }
+
+    void UpdateProgress()
+    {
+        var p = Current?.Progress ?? 100;
+        progress.Progress = p;
+        progress.Visibility = p < 100 ? ViewStates.Visible : ViewStates.Invisible;
+    }
+
+    void ShowTabSelector()
+    {
+        address.ClearFocus();
+        var themed = new ContextThemeWrapper(this, DialogTheme);
+        var list = new ListView(themed) { Divider = null };
+        AlertDialog? dialog = null;
+
+        TabListAdapter adapter = null!;
+        adapter = new TabListAdapter(themed, tabs, () => current, tab =>
+        {
+            var wasLast = tabs.Count == 1;
+            CloseTab(tab);
+            if (wasLast)
+                dialog?.Dismiss(); // a fresh blank tab replaced it; go straight to it
+            else
+                adapter.NotifyDataSetChanged();
+        });
+        list.Adapter = adapter;
+        list.ItemClick += (_, e) =>
+        {
+            dialog?.Dismiss();
+            SwitchTo(e.Position, Math.Sign(e.Position - current));
+        };
+
+        dialog = new AlertDialog.Builder(this, DialogTheme)
+            .SetTitle(Resource.String.tabs)!
+            .SetView(list)!
+            .SetPositiveButton(Resource.String.new_tab, (_, _) => OpenTab(null, focusAddress: true))!
+            .SetNegativeButton(Resource.String.done, (_, _) => { })!
+            .Create()!;
+        dialog.Show();
+        list.SetSelection(Math.Max(0, current));
+    }
+
+    void EraseEverything()
+    {
+        address.ClearFocus();
+        DataWiper.WipeRuntime(this, tabs.Select(t => t.View));
+        foreach (var tab in tabs)
+            tab.Destroy();
+        tabs.Clear();
+        current = -1;
+        webContainer.RemoveAllViews();
+        Toast.MakeText(this, Resource.String.erased, ToastLength.Short)!.Show();
+        OpenTab(null, focusAddress: true);
+    }
+
+    // ---------------------------------------------------------------- back
+
+    void HandleBack()
+    {
+        if (fullscreenView is not null)
+        {
+            HideFullscreen();
+            return;
+        }
+        if (address.HasFocus)
+        {
+            address.ClearFocus();
+            return;
+        }
+        if (Current is { } tab)
+        {
+            if (tab.View.CanGoBack())
+            {
+                tab.View.GoBack();
+                return;
+            }
+            // A tab opened from a link: back closes it and returns to its opener.
+            if (tab.Opener is not null && tabs.Count > 1)
+            {
+                CloseTab(tab);
+                return;
+            }
+        }
+        // Nothing left to go back to: close the app, which erases everything.
+        FinishAndRemoveTask();
+    }
+
+    // Only called below Android 13; newer versions use the OnBackInvokedDispatcher callback.
+    public override void OnBackPressed() => HandleBack();
+
+    // ---------------------------------------------------------------- ITabHost
+
+    void ITabHost.OnTabChanged(BrowserTab tab)
+    {
+        if (tab != Current)
+            return;
+        UpdateAddressText();
+        UpdateProgress();
+    }
+
+    void ITabHost.OnNewWindowRequested(BrowserTab opener, Android.OS.Message resultMsg)
+    {
+        var tab = OpenTab(null, focusAddress: false, opener: opener);
+        var transport = resultMsg.Obj!.JavaCast<WebView.WebViewTransport>()!;
+        transport.WebView = tab.View;
+        resultMsg.SendToTarget();
+    }
+
+    void ITabHost.OnCloseWindowRequested(BrowserTab tab) => CloseTab(tab);
+
+    void ITabHost.OnRendererGone(BrowserTab tab)
+    {
+        // The renderer crashed or was killed for memory; replace the dead WebView in place.
+        var index = tabs.IndexOf(tab);
+        if (index < 0)
+            return;
+        var url = tab.Url;
+        var wasCurrent = index == current;
+        ParkFocus();
+        tab.Destroy();
+
+        var replacement = new BrowserTab(this, this) { Opener = tab.Opener };
+        replacement.View.SetBackgroundColor(new Color(GetColor(Resource.Color.page_background)));
+        tabs[index] = replacement;
+        foreach (var t in tabs.Where(t => t.Opener == tab))
+            t.Opener = replacement;
+        if (wasCurrent)
+        {
+            current = -1;
+            ShowTab(index);
+        }
+        if (url.Length > 0)
+            replacement.Load(url);
+    }
+
+    void ITabHost.OpenExternal(BrowserTab tab, string url)
+    {
+        try
+        {
+            if (url.StartsWith("intent:", StringComparison.OrdinalIgnoreCase))
+            {
+                var intent = Intent.ParseUri(url, IntentUriType.Scheme)!;
+                // Never let a web page target a specific component.
+                intent.AddCategory(Intent.CategoryBrowsable);
+                intent.SetComponent(null);
+                intent.Selector = null;
+                try
+                {
+                    StartActivity(intent);
+                }
+                catch (ActivityNotFoundException)
+                {
+                    var fallback = intent.GetStringExtra("browser_fallback_url");
+                    if (fallback is not null && fallback.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                        tab.Load(fallback);
+                    else
+                        Toast.MakeText(this, Resource.String.no_app, ToastLength.Short)!.Show();
+                }
+                return;
+            }
+
+            var view = new Intent(Intent.ActionView, Android.Net.Uri.Parse(url));
+            view.AddCategory(Intent.CategoryBrowsable);
+            StartActivity(view);
+        }
+        catch (Exception ex) when (ex is ActivityNotFoundException or Java.Net.URISyntaxException)
+        {
+            Toast.MakeText(this, Resource.String.no_app, ToastLength.Short)!.Show();
+        }
+    }
+
+    public void ShowFullscreen(View view, WebChromeClient.ICustomViewCallback callback)
+    {
+        if (fullscreenView is not null)
+        {
+            callback.OnCustomViewHidden();
+            return;
+        }
+        fullscreenView = view;
+        fullscreenCallback = callback;
+        view.SetBackgroundColor(Color.Black);
+        ((ViewGroup)Window!.DecorView).AddView(view, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        SetSystemBarsHidden(true);
+    }
+
+    public void HideFullscreen()
+    {
+        if (fullscreenView is null)
+            return;
+        ((ViewGroup)Window!.DecorView).RemoveView(fullscreenView);
+        fullscreenView = null;
+        SetSystemBarsHidden(false);
+        fullscreenCallback?.OnCustomViewHidden();
+        fullscreenCallback = null;
+    }
+
+#pragma warning disable CA1422
+    void SetSystemBarsHidden(bool hidden)
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            var controller = Window!.InsetsController;
+            if (controller is null) return;
+            if (hidden)
+            {
+                controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+                controller.Hide(WindowInsets.Type.SystemBars());
+            }
+            else
+            {
+                controller.Show(WindowInsets.Type.SystemBars());
+            }
+        }
+        else
+        {
+            var immersive = SystemUiFlags.Fullscreen | SystemUiFlags.HideNavigation | SystemUiFlags.ImmersiveSticky;
+            var vis = Window!.DecorView.SystemUiFlags;
+            Window.DecorView.SystemUiFlags = hidden ? vis | immersive : vis & ~immersive;
+        }
+    }
+#pragma warning restore CA1422
+
+    public bool ShowFileChooser(IValueCallback callback, WebChromeClient.FileChooserParams parameters)
+    {
+        fileCallback?.OnReceiveValue(null);
+        fileCallback = callback;
+        try
+        {
+            StartActivityForResult(parameters.CreateIntent(), FileChooserRequest);
+            return true;
+        }
+        catch (ActivityNotFoundException)
+        {
+            fileCallback = null;
+            return false;
+        }
+    }
+
+    protected override void OnActivityResult(int requestCode, [GeneratedEnum] Result resultCode, Intent? data)
+    {
+        if (requestCode != FileChooserRequest)
+        {
+            base.OnActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        var uris = WebChromeClient.FileChooserParams.ParseResult((int)resultCode, data);
+        Java.Lang.Object? value = uris is null
+            ? null
+            : new Java.Lang.Object(JNIEnv.NewArray(uris), JniHandleOwnership.TransferLocalRef);
+        fileCallback?.OnReceiveValue(value);
+        fileCallback = null;
+    }
+}

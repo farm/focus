@@ -1,0 +1,18 @@
+using Android.Runtime;
+
+namespace Vanish;
+
+[Application]
+public class VanishApp : Application
+{
+    public VanishApp(IntPtr handle, JniHandleOwnership transfer) : base(handle, transfer) { }
+
+    public override void OnCreate()
+    {
+        base.OnCreate();
+        // Nothing survives a launch: if the last session was killed rather than
+        // closed, its WebView profile is still on disk. Remove it before any
+        // WebView loads in this process.
+        DataWiper.WipeDisk(this);
+    }
+}
