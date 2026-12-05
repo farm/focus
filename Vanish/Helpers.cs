@@ -105,21 +105,42 @@ sealed class TabListAdapter : BaseAdapter<BrowserTab>
         close.ContentDescription = context.GetString(Resource.String.close_tab, new Java.Lang.String(title.Text ?? ""));
         close.SetOnClickListener(new ClickListener(() => onClose(tab)));
 
-        // Highlight the tab you came from with the address-bar colour, as a rounded card.
-        if (isCurrent)
-        {
-            var density = context.Resources!.DisplayMetrics!.Density;
-            var card = new GradientDrawable();
-            card.SetColor(context.GetColor(Resource.Color.address_background));
-            card.SetCornerRadius(16 * density);
-            var inset = (int)(8 * density);
-            view.Background = new InsetDrawable(card, inset, 0, inset, 0);
-        }
-        else
-        {
-            view.Background = null;
-        }
+        // Setting a background adopts the drawable's padding; keep the row's own.
+        int pl = view.PaddingLeft, pt = view.PaddingTop, pr = view.PaddingRight, pb = view.PaddingBottom;
+        view.Background = RowBackground(isCurrent, tab.Pinned);
+        view.SetPadding(pl, pt, pr, pb);
         return view;
+    }
+
+    /// <summary>
+    /// Rounded cards: the tab you came from gets the address-bar colour, kept tabs an
+    /// accent tint (mixed into the address-bar colour when it is both).
+    /// </summary>
+    Drawable? RowBackground(bool isCurrent, bool pinned)
+    {
+        if (!isCurrent && !pinned)
+            return null;
+
+        var density = context.Resources!.DisplayMetrics!.Density;
+        var fill = isCurrent ? new Color(context.GetColor(Resource.Color.address_background)) : Color.Transparent;
+        if (pinned)
+            fill = Blend(fill, context.GetColor(Resource.Color.accent), isCurrent ? 0.22f : 0.14f);
+
+        var card = new GradientDrawable();
+        card.SetCornerRadius(16 * density);
+        card.SetColor(fill);
+        int h = (int)(8 * density), v = (int)(2 * density);
+        return new InsetDrawable(card, h, v, h, v);
+    }
+
+    /// <summary>Mixes <paramref name="amount"/> of the accent into a colour, or a translucent accent over a transparent one.</summary>
+    static Color Blend(Color baseColor, int accent, float amount)
+    {
+        var a = new Color(accent);
+        if (baseColor.A == 0)
+            return Color.Argb((int)(255 * amount), a.R, a.G, a.B);
+        int Mix(int b, int c) => (int)(b + (c - b) * amount);
+        return Color.Rgb(Mix(baseColor.R, a.R), Mix(baseColor.G, a.G), Mix(baseColor.B, a.B));
     }
 
     /// <summary>Page title, else the site's host, else "New tab" for a blank tab.</summary>

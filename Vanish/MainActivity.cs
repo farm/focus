@@ -551,6 +551,9 @@ public partial class MainActivity : Activity, ITabHost
         var count = tabs.Count;
         tabButton.Text = count > 99 ? "∞" : count.ToString();
         tabButton.ContentDescription = GetString(Resource.String.tab_count, count);
+        // The tab list must hear about every change to `tabs`, even while hidden: ListView
+        // throws if it finds the count changed behind its back on its next layout.
+        tabAdapter.NotifyDataSetChanged();
         UpdateAddressText();
         UpdateProgress();
         UpdatePinButton();
