@@ -40,7 +40,7 @@ public partial class MainActivity : Activity, ITabHost
     ProgressBar progress = null!;
     TextView tabButton = null!;
     EditText address = null!;
-    ImageButton eraseButton = null!;
+    ImageButton newTabButton = null!;
     GestureDetector swipeDetector = null!;
 
     View? fullscreenView;
@@ -66,14 +66,14 @@ public partial class MainActivity : Activity, ITabHost
         progress = FindViewById<ProgressBar>(Resource.Id.progress)!;
         tabButton = FindViewById<TextView>(Resource.Id.tab_button)!;
         address = FindViewById<EditText>(Resource.Id.address)!;
-        eraseButton = FindViewById<ImageButton>(Resource.Id.erase)!;
+        newTabButton = FindViewById<ImageButton>(Resource.Id.new_tab)!;
 
         SetUpWindow();
         SetUpAddressBar();
+        SetUpTabScreen();
 
-        tabButton.Click += (_, _) => ShowTabSelector();
-        tabButton.LongClick += (_, _) => OpenTab(null, focusAddress: true);
-        eraseButton.Click += (_, _) => EraseEverything();
+        tabButton.Click += (_, _) => ShowTabScreen();
+        newTabButton.Click += (_, _) => OpenTab(null, focusAddress: true);
 
         if (OperatingSystem.IsAndroidVersionAtLeast(33))
             OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackCallback(HandleBack));
@@ -89,7 +89,10 @@ public partial class MainActivity : Activity, ITabHost
         base.OnNewIntent(intent);
         var url = UrlFromIntent(intent);
         if (url is not null)
+        {
+            HideTabScreen();
             OpenTab(url, focusAddress: false);
+        }
     }
 
     static string? UrlFromIntent(Intent? intent)
@@ -206,7 +209,8 @@ public partial class MainActivity : Activity, ITabHost
         tabButton.Background = new InsetDrawable(counter, inset);
         tabButton.SetTextColor(new Color(onChrome));
 
-        eraseButton.ImageTintList = ColorStateList.ValueOf(new Color(onChrome));
+        newTabButton.ImageTintList = ColorStateList.ValueOf(new Color(onChrome));
+        ApplyTabScreenColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
 
@@ -230,9 +234,6 @@ public partial class MainActivity : Activity, ITabHost
     }
 #pragma warning restore CA1422
 
-    int DialogTheme => IsNight
-        ? Android.Resource.Style.ThemeDeviceDefaultDialogAlert
-        : Android.Resource.Style.ThemeDeviceDefaultLightDialogAlert;
 
     // ---------------------------------------------------------------- address bar
 
@@ -497,53 +498,6 @@ public partial class MainActivity : Activity, ITabHost
         progress.Visibility = p < 100 ? ViewStates.Visible : ViewStates.Invisible;
     }
 
-    void ShowTabSelector()
-    {
-        address.ClearFocus();
-        var themed = new ContextThemeWrapper(this, DialogTheme);
-        var list = new ListView(themed) { Divider = null };
-        AlertDialog? dialog = null;
-
-        TabListAdapter adapter = null!;
-        adapter = new TabListAdapter(themed, tabs, () => current, tab =>
-        {
-            var wasLast = tabs.Count == 1;
-            CloseTab(tab);
-            if (wasLast)
-                dialog?.Dismiss(); // a fresh blank tab replaced it; go straight to it
-            else
-                adapter.NotifyDataSetChanged();
-        });
-        list.Adapter = adapter;
-        list.ItemClick += (_, e) =>
-        {
-            dialog?.Dismiss();
-            SwitchTo(e.Position, Math.Sign(e.Position - current));
-        };
-
-        dialog = new AlertDialog.Builder(this, DialogTheme)
-            .SetTitle(Resource.String.tabs)!
-            .SetView(list)!
-            .SetPositiveButton(Resource.String.new_tab, (_, _) => OpenTab(null, focusAddress: true))!
-            .SetNegativeButton(Resource.String.done, (_, _) => { })!
-            .Create()!;
-        dialog.Show();
-        list.SetSelection(Math.Max(0, current));
-    }
-
-    void EraseEverything()
-    {
-        address.ClearFocus();
-        DataWiper.WipeRuntime(this, tabs.Select(t => t.View));
-        foreach (var tab in tabs)
-            tab.Destroy();
-        tabs.Clear();
-        current = -1;
-        webContainer.RemoveAllViews();
-        Toast.MakeText(this, Resource.String.erased, ToastLength.Short)!.Show();
-        OpenTab(null, focusAddress: true);
-    }
-
     // ---------------------------------------------------------------- back
 
     void HandleBack()
@@ -551,6 +505,11 @@ public partial class MainActivity : Activity, ITabHost
         if (fullscreenView is not null)
         {
             HideFullscreen();
+            return;
+        }
+        if (TabScreenVisible)
+        {
+            HideTabScreen();
             return;
         }
         if (address.HasFocus)
@@ -583,6 +542,8 @@ public partial class MainActivity : Activity, ITabHost
 
     void ITabHost.OnTabChanged(BrowserTab tab)
     {
+        if (TabScreenVisible)
+            tabAdapter.NotifyDataSetChanged(); // titles/favicons arriving for any tab
         if (tab != Current)
             return;
         UpdateAddressText();

@@ -51,7 +51,7 @@ static class DataWiper
 
     /// <summary>
     /// Clears all browsing data through the WebView APIs. Safe to call while
-    /// WebViews are alive (used by the erase button and on exit).
+    /// WebViews are alive (used on exit).
     /// </summary>
     public static void WipeRuntime(Context context, IEnumerable<WebView> views)
     {

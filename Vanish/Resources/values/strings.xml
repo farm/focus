@@ -1,13 +1,14 @@
 <resources>
     <string name="app_name">Vanish</string>
     <string name="address_hint">Search or enter address</string>
-    <string name="tabs">Tabs</string>
     <string name="new_tab">New tab</string>
-    <string name="done">Done</string>
+    <string name="back_to_page">Back to page</string>
+    <plurals name="tab_count_title">
+        <item quantity="one">%d tab</item>
+        <item quantity="other">%d tabs</item>
+    </plurals>
     <string name="close_tab">Close %1$s</string>
-    <string name="tab_count">%1$d open tabs. Tap to show tabs, long-press for a new tab</string>
-    <string name="erase">Erase browsing history</string>
-    <string name="erased">Browsing history erased</string>
+    <string name="tab_count">%1$d open tabs. Tap to show tabs</string>
     <string name="no_app">No app can open this link</string>
     <string name="open_in_new_tab">Open in new tab</string>
     <string name="open_in_new_tab_switch">Open in new tab and switch</string>

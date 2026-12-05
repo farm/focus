@@ -1,5 +1,7 @@
 using Android.Content;
+using Android.Content.Res;
 using Android.Graphics;
+using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
 
@@ -35,7 +37,7 @@ sealed class SwipeListener : GestureDetector.SimpleOnGestureListener
     }
 }
 
-/// <summary>Lists open tabs in the tab selector.</summary>
+/// <summary>Rows of the full-screen tab list: favicon, title over address, close button.</summary>
 sealed class TabListAdapter : BaseAdapter<BrowserTab>
 {
     readonly Context context;
@@ -60,18 +62,63 @@ sealed class TabListAdapter : BaseAdapter<BrowserTab>
         var view = convertView ?? LayoutInflater.From(context)!.Inflate(Resource.Layout.tab_item, parent, false)!;
         var tab = tabs[position];
 
+        var icon = view.FindViewById<ImageView>(Resource.Id.tab_icon)!;
         var title = view.FindViewById<TextView>(Resource.Id.tab_title)!;
         var url = view.FindViewById<TextView>(Resource.Id.tab_url)!;
         var close = view.FindViewById<ImageButton>(Resource.Id.tab_close)!;
 
-        var newTab = context.GetString(Resource.String.new_tab);
-        title.Text = tab.Title.Length > 0 ? tab.Title : newTab;
-        title.SetTypeface(null, position == currentIndex() ? TypefaceStyle.Bold : TypefaceStyle.Normal);
+        // Colours are read on every bind so rows follow a live light/dark switch.
+        var foreground = new Color(context.GetColor(Resource.Color.chrome_foreground));
+        var secondary = new Color(context.GetColor(Resource.Color.chrome_hint));
+        var isCurrent = position == currentIndex();
+
+        if (tab.Favicon is { } favicon)
+        {
+            icon.ImageTintList = null;
+            icon.SetImageBitmap(favicon);
+        }
+        else
+        {
+            icon.SetImageResource(Resource.Drawable.ic_globe);
+            icon.ImageTintList = ColorStateList.ValueOf(secondary);
+        }
+
+        title.Text = DisplayTitle(tab);
+        title.SetTextColor(foreground);
+        title.SetTypeface(null, isCurrent ? TypefaceStyle.Bold : TypefaceStyle.Normal);
         url.Text = tab.Url;
-        url.Visibility = tab.Url.Length > 0 && tab.Url != tab.Title ? ViewStates.Visible : ViewStates.Gone;
-        close.ContentDescription = context.GetString(Resource.String.close_tab, new Java.Lang.String(title.Text ?? newTab));
+        url.SetTextColor(secondary);
+        url.Visibility = tab.Url.Length > 0 ? ViewStates.Visible : ViewStates.Gone;
+
+        close.ImageTintList = ColorStateList.ValueOf(secondary);
+        close.ContentDescription = context.GetString(Resource.String.close_tab, new Java.Lang.String(title.Text ?? ""));
         close.SetOnClickListener(new ClickListener(() => onClose(tab)));
+
+        // Highlight the tab you came from with the address-bar colour, as a rounded card.
+        if (isCurrent)
+        {
+            var density = context.Resources!.DisplayMetrics!.Density;
+            var card = new GradientDrawable();
+            card.SetColor(context.GetColor(Resource.Color.address_background));
+            card.SetCornerRadius(16 * density);
+            var inset = (int)(8 * density);
+            view.Background = new InsetDrawable(card, inset, 0, inset, 0);
+        }
+        else
+        {
+            view.Background = null;
+        }
         return view;
+    }
+
+    /// <summary>Page title, else the site's host, else "New tab" for a blank tab.</summary>
+    string DisplayTitle(BrowserTab tab)
+    {
+        var pageTitle = tab.View.Title;
+        if (!string.IsNullOrWhiteSpace(pageTitle) && pageTitle != "about:blank" && pageTitle != tab.Url)
+            return pageTitle;
+        var host = tab.Url.Length > 0 ? Android.Net.Uri.Parse(tab.Url)?.Host : null;
+        return !string.IsNullOrEmpty(host) ? host : context.GetString(Resource.String.new_tab);
     }
 }
 

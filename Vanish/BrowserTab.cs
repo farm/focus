@@ -56,6 +56,9 @@ sealed class BrowserTab
 
     public int Progress { get; internal set; } = 100;
 
+    /// <summary>The page's favicon, once WebView has delivered it (kept in memory only).</summary>
+    public Bitmap? Favicon { get; internal set; }
+
     /// <summary>Current URL, or empty for a blank tab.</summary>
     public string Url => url;
 
@@ -119,6 +122,12 @@ sealed class TabWebViewClient : WebViewClient
 
     public override void OnPageStarted(WebView? view, string? url, Bitmap? favicon)
     {
+        // New page: drop the old site's icon (favicon is usually null here; the real one
+        // arrives later via OnReceivedIcon).
+        if (Android.Net.Uri.Parse(url ?? "")?.Host != Android.Net.Uri.Parse(tab.Url)?.Host)
+            tab.Favicon = favicon;
+        else if (favicon is not null)
+            tab.Favicon = favicon;
         tab.SetUrl(url);
         host.OnTabChanged(tab);
     }
@@ -161,6 +170,12 @@ sealed class TabChromeClient : WebChromeClient
     }
 
     public override void OnReceivedTitle(WebView? view, string? title) => host.OnTabChanged(tab);
+
+    public override void OnReceivedIcon(WebView? view, Bitmap? icon)
+    {
+        tab.Favicon = icon;
+        host.OnTabChanged(tab);
+    }
 
     public override bool OnCreateWindow(WebView? view, bool isDialog, bool isUserGesture, Android.OS.Message? resultMsg)
     {
