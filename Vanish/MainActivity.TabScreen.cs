@@ -12,7 +12,6 @@ public partial class MainActivity
     View tabScreen = null!;
     ListView tabList = null!;
     TextView tabsTitle = null!;
-    ImageButton tabsBack = null!;
     EditText tabsAddress = null!;
     TabListAdapter tabAdapter = null!;
     View newTabRow = null!;
@@ -24,7 +23,6 @@ public partial class MainActivity
         tabScreen = FindViewById(Resource.Id.tab_screen)!;
         tabList = FindViewById<ListView>(Resource.Id.tab_list)!;
         tabsTitle = FindViewById<TextView>(Resource.Id.tabs_title)!;
-        tabsBack = FindViewById<ImageButton>(Resource.Id.tabs_back)!;
         tabsAddress = FindViewById<EditText>(Resource.Id.tabs_address)!;
 
         tabAdapter = new TabListAdapter(this, tabs, () => current, tab =>
@@ -55,8 +53,6 @@ public partial class MainActivity
             if (e.Position != current)
                 SwitchTo(e.Position, 0);
         };
-
-        tabsBack.Click += (_, _) => HideTabScreen();
 
         // Whatever is typed in the tab screen's field opens in a new tab, or in a blank
         // tab that's already open (like the one every launch starts with).
@@ -125,7 +121,7 @@ public partial class MainActivity
 
     void RefreshTabScreen()
     {
-        tabsTitle.Text = Resources!.GetQuantityString(Resource.Plurals.tab_count_title, tabs.Count, tabs.Count);
+        UpdateTabCounter();
         tabAdapter.NotifyDataSetChanged();
     }
 
@@ -136,7 +132,6 @@ public partial class MainActivity
         var hint = new Color(GetColor(Resource.Color.chrome_hint));
         tabScreen.SetBackgroundColor(chrome);
         tabsTitle.SetTextColor(hint);
-        tabsBack.ImageTintList = ColorStateList.ValueOf(onChrome);
         newTabRow.FindViewById<ImageView>(Resource.Id.new_tab_row_icon)!.ImageTintList = ColorStateList.ValueOf(onChrome);
         newTabRow.FindViewById<TextView>(Resource.Id.new_tab_row_text)!.SetTextColor(onChrome);
 

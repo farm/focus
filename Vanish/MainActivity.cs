@@ -41,7 +41,6 @@ public partial class MainActivity : Activity, ITabHost
     TextView tabButton = null!;
     EditText address = null!;
     ImageButton newTabButton = null!;
-    ImageButton pinButton = null!;
     GestureDetector swipeDetector = null!;
 
     View? fullscreenView;
@@ -68,7 +67,6 @@ public partial class MainActivity : Activity, ITabHost
         tabButton = FindViewById<TextView>(Resource.Id.tab_button)!;
         address = FindViewById<EditText>(Resource.Id.address)!;
         newTabButton = FindViewById<ImageButton>(Resource.Id.new_tab)!;
-        pinButton = FindViewById<ImageButton>(Resource.Id.pin_button)!;
 
         SetUpWindow();
         SetUpAddressBar();
@@ -76,11 +74,6 @@ public partial class MainActivity : Activity, ITabHost
 
         tabButton.Click += (_, _) => ShowTabScreen();
         newTabButton.Click += (_, _) => OpenTab(null, focusAddress: true);
-        pinButton.Click += (_, _) =>
-        {
-            if (Current is { } tab)
-                TogglePin(tab);
-        };
 
         if (OperatingSystem.IsAndroidVersionAtLeast(33))
             OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackCallback(HandleBack));
@@ -228,7 +221,6 @@ public partial class MainActivity : Activity, ITabHost
         tabButton.SetTextColor(new Color(onChrome));
 
         newTabButton.ImageTintList = ColorStateList.ValueOf(new Color(onChrome));
-        UpdatePinButton();
         ApplyTabScreenColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
@@ -301,7 +293,6 @@ public partial class MainActivity : Activity, ITabHost
                 HideKeyboard();
                 UpdateAddressText();
             }
-            UpdatePinButton(); // hidden while typing
         };
 
         // Swipe left/right on the address bar to switch tabs. Only while not editing,
@@ -346,33 +337,9 @@ public partial class MainActivity : Activity, ITabHost
             return;
         tab.Pinned = !tab.Pinned;
         PinnedTabs.Save(this, tabs);
-        UpdatePinButton();
         if (TabScreenVisible)
             tabAdapter.NotifyDataSetChanged();
         Toast.MakeText(this, tab.Pinned ? Resource.String.tab_pinned : Resource.String.tab_unpinned, ToastLength.Short)!.Show();
-    }
-
-    /// <summary>The pin at the end of the address field: shown for a page (not a blank tab, not while typing).</summary>
-    void UpdatePinButton()
-    {
-        var tab = Current;
-        var show = tab is not null && tab.Url.Length > 0 && !address.HasFocus;
-        pinButton.Visibility = show ? ViewStates.Visible : ViewStates.Gone;
-
-        // Keep the address text clear of the pin.
-        var density = Resources!.DisplayMetrics!.Density;
-        var end = (int)((show ? 44 : 16) * density);
-        if (address.PaddingEnd != end)
-            address.SetPaddingRelative(address.PaddingStart, address.PaddingTop, end, address.PaddingBottom);
-
-        if (tab is null)
-            return;
-        pinButton.SetImageResource(tab.Pinned ? Resource.Drawable.ic_pin_filled : Resource.Drawable.ic_pin);
-        pinButton.ImageTintList = ColorStateList.ValueOf(new Color(GetColor(tab.Pinned ? Resource.Color.accent : Resource.Color.chrome_hint)));
-        var label = GetString(tab.Pinned ? Resource.String.unpin_tab : Resource.String.pin_tab);
-        pinButton.ContentDescription = label;
-        if (OperatingSystem.IsAndroidVersionAtLeast(26))
-            pinButton.TooltipText = label;
     }
 
     void ShowKeyboard()
@@ -546,17 +513,31 @@ public partial class MainActivity : Activity, ITabHost
             .Start();
     }
 
-    void UpdateChrome()
+    int shownTabCount = -1;
+
+    /// <summary>
+    /// The tab button and the tab screen's heading count tabs in use: blank tabs nothing
+    /// has loaded in don't count.
+    /// </summary>
+    void UpdateTabCounter()
     {
-        var count = tabs.Count;
+        var count = tabs.Count(t => !IsUnused(t));
+        if (count == shownTabCount)
+            return;
+        shownTabCount = count;
         tabButton.Text = count > 99 ? "∞" : count.ToString();
         tabButton.ContentDescription = GetString(Resource.String.tab_count, count);
+        tabsTitle.Text = Resources!.GetQuantityString(Resource.Plurals.tab_count_title, count, count);
+    }
+
+    void UpdateChrome()
+    {
+        UpdateTabCounter();
         // The tab list must hear about every change to `tabs`, even while hidden: ListView
         // throws if it finds the count changed behind its back on its next layout.
         tabAdapter.NotifyDataSetChanged();
         UpdateAddressText();
         UpdateProgress();
-        UpdatePinButton();
     }
 
     void UpdateProgress()
@@ -614,11 +595,11 @@ public partial class MainActivity : Activity, ITabHost
             tabAdapter.NotifyDataSetChanged(); // titles/favicons arriving for any tab
         if (tab.Pinned)
             PinnedTabs.Save(this, tabs); // a kept tab follows its navigation (writes only on change)
+        UpdateTabCounter(); // a blank tab starts counting once something loads in it
         if (tab != Current)
             return;
         UpdateAddressText();
         UpdateProgress();
-        UpdatePinButton();
     }
 
     void ITabHost.OnNewWindowRequested(BrowserTab opener, Android.OS.Message resultMsg)
