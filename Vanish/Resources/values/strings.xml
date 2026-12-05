@@ -3,7 +3,6 @@
     <string name="address_hint">Search or enter address</string>
     <string name="new_tab">New tab</string>
     <string name="new_tab_address_hint">Search or enter address in a new tab</string>
-    <string name="back_to_page">Back to page</string>
     <plurals name="tab_count_title">
         <item quantity="one">%d tab</item>
         <item quantity="other">%d tabs</item>

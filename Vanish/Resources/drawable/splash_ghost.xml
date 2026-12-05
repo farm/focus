@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon's ghost, without its purple background, in the theme's foreground
+     colour so it shows on both the light and the dark splash. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="center"
+    android:src="@mipmap/appicon_foreground"
+    android:tint="@color/chrome_foreground" />

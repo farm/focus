@@ -6,7 +6,7 @@
         <item name="android:windowLightStatusBar">true</item>
     </style>
 
-    <!-- Android 7-11: the starting window shows windowBackground, so put the cat there. -->
+    <!-- Android 7-11: the starting window shows windowBackground, so put the ghost there. -->
     <style name="AppTheme" parent="AppTheme.Base">
         <item name="android:windowBackground">@drawable/splash_legacy</item>
     </style>

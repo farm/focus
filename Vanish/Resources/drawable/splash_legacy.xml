@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/chrome_background" />
+    <!-- Same size as the Android 12+ splash icon (adaptive-icon foreground at 240dp). -->
     <item
-        android:width="160dp"
-        android:height="160dp"
-        android:drawable="@drawable/cat_splash_round"
+        android:width="240dp"
+        android:height="240dp"
+        android:drawable="@drawable/splash_ghost"
         android:gravity="center" />
 </layer-list>

@@ -56,38 +56,20 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
-                <!-- Address field with the "keep this tab" pin at its right end. -->
-                <FrameLayout
+                <EditText
+                    android:id="@+id/address"
                     android:layout_width="0dp"
                     android:layout_height="44dp"
-                    android:layout_weight="1">
-
-                    <EditText
-                        android:id="@+id/address"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:hint="@string/address_hint"
-                        android:imeOptions="actionGo|flagNoExtractUi|flagNoPersonalizedLearning"
-                        android:importantForAutofill="no"
-                        android:inputType="textUri"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp"
-                        android:selectAllOnFocus="true"
-                        android:singleLine="true"
-                        android:textSize="16sp" />
-
-                    <ImageButton
-                        android:id="@+id/pin_button"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_gravity="end|center_vertical"
-                        android:background="?android:attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/pin_tab"
-                        android:padding="11dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_pin"
-                        android:visibility="gone" />
-                </FrameLayout>
+                    android:layout_weight="1"
+                    android:hint="@string/address_hint"
+                    android:imeOptions="actionGo|flagNoExtractUi|flagNoPersonalizedLearning"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:selectAllOnFocus="true"
+                    android:singleLine="true"
+                    android:textSize="16sp" />
 
                 <ImageButton
                     android:id="@+id/new_tab"
@@ -137,26 +119,17 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="4dp"
-            android:paddingTop="7dp"
-            android:paddingEnd="4dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="8dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="10dp">
 
-            <ImageButton
-                android:id="@+id/tabs_back"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/back_to_page"
-                android:src="@drawable/ic_back"
-                android:tooltipText="@string/back_to_page" />
-
-            <!-- Typing here opens the result in a new tab. -->
+            <!-- Typing here opens the result in a new tab. Back is left to the system
+                 back button/gesture. -->
             <EditText
                 android:id="@+id/tabs_address"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
-                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:hint="@string/new_tab_address_hint"
                 android:imeOptions="actionGo|flagNoExtractUi|flagNoPersonalizedLearning"

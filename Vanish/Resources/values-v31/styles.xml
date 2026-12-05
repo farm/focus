@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+: system splash screen. The icon is shown in a 240dp box masked to
-         its central 160dp circle; cat_splash is cropped so the cat's face sits there. -->
+         its central 160dp circle, the same geometry as the adaptive icon's foreground,
+         so the ghost fits as-is. No icon background: it sits on the window colour. -->
     <style name="AppTheme" parent="AppTheme.Base">
         <item name="android:windowBackground">@color/chrome_background</item>
         <item name="android:windowSplashScreenBackground">@color/chrome_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/cat_splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_ghost</item>
     </style>
 </resources>
