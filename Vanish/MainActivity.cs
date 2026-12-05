@@ -240,8 +240,24 @@ public class MainActivity : Activity, ITabHost
     {
         address.EditorAction += (_, e) =>
         {
-            var enter = e.Event is { KeyCode: Keycode.Enter, Action: KeyEventActions.Down };
-            if (e.ActionId == ImeAction.Go || enter)
+            // Keyboards differ in what their enter key sends despite actionGo: Go, Done
+            // (e.g. SwiftKey's tick), Search, Send, Next, or a raw Enter key event.
+            if (e.Event is { } key)
+            {
+                // Hardware/raw Enter arrives as Down then Up: act once, swallow both.
+                if (key.KeyCode != Keycode.Enter)
+                {
+                    e.Handled = false;
+                    return;
+                }
+                if (key.Action == KeyEventActions.Down)
+                    Navigate(address.Text);
+                e.Handled = true;
+                return;
+            }
+
+            if (e.ActionId is ImeAction.Go or ImeAction.Done or ImeAction.Search or ImeAction.Send
+                or ImeAction.Next or ImeAction.Unspecified)
             {
                 Navigate(address.Text);
                 e.Handled = true;
