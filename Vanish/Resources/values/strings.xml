@@ -30,4 +30,9 @@
     <string name="tab_unpinned">Tab will close with the app</string>
     <string name="tab_closed">Closed %1$s</string>
     <string name="undo">Undo</string>
+    <string name="more_options">More options</string>
+    <string name="back">Back</string>
+    <string name="forward">Forward</string>
+    <string name="history">History</string>
+    <string name="history_empty">Nothing here yet</string>
 </resources>

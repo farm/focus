@@ -56,7 +56,7 @@ sealed class BrowserTab
 
     public int Progress { get; internal set; } = 100;
 
-    /// <summary>The page's favicon, once WebView has delivered it (kept in memory only).</summary>
+    /// <summary>The page's favicon, once WebView has delivered it (for a kept tab not loaded yet, the one saved last session).</summary>
     public Bitmap? Favicon { get; internal set; }
 
     /// <summary>Current URL, or empty for a blank tab.</summary>
@@ -81,25 +81,84 @@ sealed class BrowserTab
 
     string? pendingUrl;
     string savedTitle = "";
+    string? savedHistory;   // from last session, until this tab loads
+    int historyVersion;     // bumped when the back/forward list, a title or an icon may have changed
+    (int Version, string? History, IReadOnlyDictionary<string, string>? Icons) historyCache = (-1, null, null);
+
+    // Favicons saved with this kept tab last session (page URL → base64 PNG). A restored
+    // history has no icons of its own until each page is visited again, so these fill in.
+    IReadOnlyDictionary<string, string>? savedIcons;
+    readonly Dictionary<string, Bitmap?> decodedIcons = new();
 
     internal void SetUrl(string? value) =>
         url = value is null or "about:blank" ? "" : value;
 
-    /// <summary>A tab brought back from the last session: shows its address and title but loads only when first shown.</summary>
-    public void Restore(string address, string title)
+    internal void HistoryChanged() => historyVersion++;
+
+    /// <summary>
+    /// A tab brought back from the last session: shows its address and title but loads only
+    /// when first shown, then with its back/forward history from last time.
+    /// </summary>
+    public void Restore(KeptEntry entry)
     {
-        SetUrl(address);
-        pendingUrl = address;
-        savedTitle = title;
+        SetUrl(entry.Url);
+        pendingUrl = entry.Url;
+        savedTitle = entry.Title;
+        savedHistory = entry.History;
+        savedIcons = entry.Icons;
+        Favicon = SavedIcon(entry.Url);
+    }
+
+    /// <summary>A history entry's favicon: the live one, else the one saved with this kept tab.</summary>
+    public Bitmap? IconFor(WebHistoryItem item) => item.Favicon ?? SavedIcon(item.Url);
+
+    Bitmap? SavedIcon(string? page)
+    {
+        if (page is null || savedIcons is null || !savedIcons.TryGetValue(page, out var data))
+            return null;
+        if (!decodedIcons.TryGetValue(page, out var bitmap))
+            decodedIcons[page] = bitmap = FaviconData.Decode(data);
+        return bitmap;
+    }
+
+    /// <summary>Favicons of the pages in this tab's back/forward list, for saving with it.</summary>
+    IReadOnlyDictionary<string, string>? CaptureIcons()
+    {
+        var list = View.CopyBackForwardList();
+        var icons = new Dictionary<string, string>();
+        for (var i = 0; i < list.Size; i++)
+        {
+            if (list.GetItemAtIndex(i) is not { Url: { } page } item || icons.ContainsKey(page))
+                continue;
+            var live = item.Favicon ?? (i == list.CurrentIndex ? Favicon : null);
+            var data = live is not null ? FaviconData.Encode(live) : null;
+            if (data is null)
+                savedIcons?.TryGetValue(page, out data);
+            if (data is not null)
+                icons[page] = data;
+        }
+        return icons.Count > 0 ? icons : null;
     }
 
     public void EnsureLoaded()
     {
-        if (pendingUrl is { } pending)
-        {
-            pendingUrl = null;
-            Load(pending);
-        }
+        if (pendingUrl is not { } pending)
+            return;
+        pendingUrl = null;
+        var history = savedHistory;
+        savedHistory = null;
+        if (history is null || !TabHistory.Restore(View, history))
+            Load(pending); // no usable history: just the page itself
+    }
+
+    /// <summary>This tab as a kept entry, with its current history (or last session's, if not loaded yet).</summary>
+    public KeptEntry ToKeptEntry()
+    {
+        if (pendingUrl is not null)
+            return new KeptEntry(url, PageTitle, savedHistory, savedIcons);
+        if (historyCache.Version != historyVersion)
+            historyCache = (historyVersion, TabHistory.Capture(View), CaptureIcons());
+        return new KeptEntry(url, PageTitle, historyCache.History, historyCache.Icons);
     }
 
     public void Load(string address)
@@ -159,12 +218,14 @@ sealed class TabWebViewClient : WebViewClient
     public override void OnPageFinished(WebView? view, string? url)
     {
         tab.SetUrl(url);
+        tab.HistoryChanged(); // title and scroll state settle here
         host.OnTabChanged(tab);
     }
 
     public override void DoUpdateVisitedHistory(WebView? view, string? url, bool isReload)
     {
         tab.SetUrl(url);
+        tab.HistoryChanged();
         host.OnTabChanged(tab);
     }
 
@@ -193,11 +254,16 @@ sealed class TabChromeClient : WebChromeClient
         host.OnTabChanged(tab);
     }
 
-    public override void OnReceivedTitle(WebView? view, string? title) => host.OnTabChanged(tab);
+    public override void OnReceivedTitle(WebView? view, string? title)
+    {
+        tab.HistoryChanged();
+        host.OnTabChanged(tab);
+    }
 
     public override void OnReceivedIcon(WebView? view, Bitmap? icon)
     {
         tab.Favicon = icon;
+        tab.HistoryChanged(); // a kept tab saves its pages' icons
         host.OnTabChanged(tab);
     }
 

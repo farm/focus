@@ -1,0 +1,250 @@
+using Android.Content;
+using Android.Content.Res;
+using Android.Graphics;
+using Android.Graphics.Drawables;
+using Android.Views;
+using Android.Webkit;
+using Android.Widget;
+
+namespace Vanish;
+
+// The "..." menu next to the tab button, and the History page it opens: the current tab's
+// back/forward list, newest first. Tapping an entry jumps there within the tab's history.
+public partial class MainActivity
+{
+    const int MenuHistory = 1;
+
+    ImageButton menuButton = null!;
+    View historyScreen = null!;
+    TextView historyTitle = null!;
+    ListView historyList = null!;
+    TextView historyEmpty = null!;
+    HistoryAdapter historyAdapter = null!;
+
+    bool HistoryVisible => historyScreen.Visibility == ViewStates.Visible;
+
+    void SetUpHistory()
+    {
+        menuButton = FindViewById<ImageButton>(Resource.Id.menu_button)!;
+        historyScreen = FindViewById(Resource.Id.history_screen)!;
+        historyTitle = FindViewById<TextView>(Resource.Id.history_title)!;
+        historyList = FindViewById<ListView>(Resource.Id.history_list)!;
+        historyEmpty = FindViewById<TextView>(Resource.Id.history_empty)!;
+
+        historyAdapter = new HistoryAdapter(this);
+        historyList.Adapter = historyAdapter;
+        historyList.ItemClick += (_, e) =>
+        {
+            var steps = historyAdapter.StepsTo(e.Position);
+            var tab = Current;
+            HideHistory();
+            if (steps != 0 && tab is not null && tab.View.CanGoBackOrForward(steps))
+                tab.View.GoBackOrForward(steps);
+        };
+
+        menuButton.Click += (_, _) =>
+        {
+            address.ClearFocus();
+            var tab = Current;
+            tab?.EnsureLoaded();
+            var list = tab?.View.CopyBackForwardList();
+            var index = list?.CurrentIndex ?? -1;
+
+            var popup = new PopupMenu(this, menuButton);
+            AddNavItem(popup.Menu!, MenuBack, Resource.Drawable.ic_arrow_back, Resource.String.back,
+                list, index - 1, tab?.View.CanGoBack() == true);
+            AddNavItem(popup.Menu!, MenuForward, Resource.Drawable.ic_arrow_forward, Resource.String.forward,
+                list, index + 1, tab?.View.CanGoForward() == true);
+            var history = popup.Menu!.Add(0, MenuHistory, 2, Resource.String.history)!;
+            history.SetIcon(MenuIcon(Resource.Drawable.ic_history, true));
+            ForceShowIcons(popup);
+            popup.MenuItemClick += (_, e) =>
+            {
+                switch (e.Item?.ItemId)
+                {
+                    case MenuBack when tab?.View.CanGoBack() == true: tab.View.GoBack(); break;
+                    case MenuForward when tab?.View.CanGoForward() == true: tab.View.GoForward(); break;
+                    case MenuHistory: ShowHistory(); break;
+                }
+            };
+            popup.Show();
+        };
+    }
+
+    const int MenuBack = 2, MenuForward = 3;
+    const int MaxMenuTitle = 40;
+
+    /// <summary>A Back or Forward item labelled with the page it leads to, disabled when there is none.</summary>
+    void AddNavItem(IMenu menu, int id, int icon, int fallback, WebBackForwardList? list, int target, bool enabled)
+    {
+        var label = GetString(fallback);
+        if (enabled && list?.GetItemAtIndex(target) is { } item)
+        {
+            var url = item.Url ?? "";
+            var title = !string.IsNullOrWhiteSpace(item.Title) && item.Title != url
+                ? item.Title!
+                : Android.Net.Uri.Parse(url)?.Host ?? url;
+            if (title.Length > MaxMenuTitle)
+                title = title[..(MaxMenuTitle - 1)].TrimEnd() + "…";
+            if (title.Length > 0)
+                label = title;
+        }
+        var menuItem = menu.Add(0, id, id == MenuBack ? 0 : 1, label)!;
+        menuItem.SetEnabled(enabled);
+        menuItem.SetIcon(MenuIcon(icon, enabled));
+    }
+
+    Drawable MenuIcon(int resource, bool enabled)
+    {
+        var drawable = GetDrawable(resource)!.Mutate()!;
+        drawable.SetTint(GetColor(Resource.Color.chrome_foreground));
+        drawable.Alpha = enabled ? 255 : 97; // the 38% disabled alpha Android uses for text
+        return drawable;
+    }
+
+    /// <summary>PopupMenu hides item icons unless asked; the public switch only exists from API 29.</summary>
+    static void ForceShowIcons(PopupMenu popup)
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(29))
+        {
+            popup.SetForceShowIcon(true);
+            return;
+        }
+        try
+        {
+            var field = popup.Class.GetDeclaredField("mPopup");
+            field.Accessible = true;
+            var helper = field.Get(popup);
+            helper?.Class.GetMethod("setForceShowIcon", Java.Lang.Boolean.Type)
+                .Invoke(helper, Java.Lang.Boolean.True);
+        }
+        catch (Java.Lang.Exception)
+        {
+            // Text-only items are fine.
+        }
+    }
+
+    void ShowHistory()
+    {
+        HideKeyboard();
+        Current?.EnsureLoaded();
+        historyAdapter.Load(Current);
+        var empty = historyAdapter.Count == 0;
+        historyList.Visibility = empty ? ViewStates.Gone : ViewStates.Visible;
+        historyEmpty.Visibility = empty ? ViewStates.Visible : ViewStates.Gone;
+        historyScreen.Alpha = 0f;
+        historyScreen.Visibility = ViewStates.Visible;
+        historyScreen.Animate()!.Alpha(1f).SetDuration(120).Start();
+        historyList.SetSelection(Math.Max(0, historyAdapter.CurrentRow - 2));
+    }
+
+    void HideHistory()
+    {
+        if (!HistoryVisible)
+            return;
+        historyScreen.Animate()!.Cancel();
+        historyScreen.Visibility = ViewStates.Gone;
+    }
+
+    void ApplyHistoryColors()
+    {
+        var chrome = new Color(GetColor(Resource.Color.chrome_background));
+        var hint = new Color(GetColor(Resource.Color.chrome_hint));
+        historyScreen.SetBackgroundColor(chrome);
+        historyTitle.SetTextColor(hint);
+        historyEmpty.SetTextColor(hint);
+        menuButton.ImageTintList = ColorStateList.ValueOf(new Color(GetColor(Resource.Color.chrome_foreground)));
+        historyAdapter.NotifyDataSetChanged();
+    }
+}
+
+/// <summary>Rows of the History page: one per back/forward entry, newest at the top.</summary>
+sealed class HistoryAdapter : BaseAdapter<WebHistoryItem>
+{
+    readonly Context context;
+    BrowserTab? tab;
+    readonly List<WebHistoryItem> items = new(); // newest first
+    int currentIndex = -1;                        // in WebView's order (oldest = 0)
+
+    public HistoryAdapter(Context context) => this.context = context;
+
+    public void Load(BrowserTab? tab)
+    {
+        items.Clear();
+        this.tab = tab;
+        var list = tab?.View.CopyBackForwardList();
+        currentIndex = list?.CurrentIndex ?? -1;
+        if (list is not null)
+            for (var i = list.Size - 1; i >= 0; i--)
+                if (list.GetItemAtIndex(i) is { } item)
+                    items.Add(item);
+        NotifyDataSetChanged();
+    }
+
+    int WebIndex(int row) => items.Count - 1 - row;
+
+    public int CurrentRow => currentIndex < 0 ? 0 : items.Count - 1 - currentIndex;
+
+    /// <summary>GoBackOrForward steps from the current entry to this row's entry.</summary>
+    public int StepsTo(int row) => WebIndex(row) - currentIndex;
+
+    public override WebHistoryItem this[int position] => items[position];
+    public override int Count => items.Count;
+    public override long GetItemId(int position) => position;
+
+    public override View GetView(int position, View? convertView, ViewGroup? parent)
+    {
+        var view = convertView ?? LayoutInflater.From(context)!.Inflate(Resource.Layout.tab_item, parent, false)!;
+        var item = items[position];
+        var isCurrent = WebIndex(position) == currentIndex;
+
+        var icon = view.FindViewById<ImageView>(Resource.Id.tab_icon)!;
+        var title = view.FindViewById<TextView>(Resource.Id.tab_title)!;
+        var url = view.FindViewById<TextView>(Resource.Id.tab_url)!;
+        view.FindViewById(Resource.Id.tab_pin)!.Visibility = ViewStates.Gone;
+        view.FindViewById(Resource.Id.tab_close)!.Visibility = ViewStates.Gone;
+
+        var foreground = new Color(context.GetColor(Resource.Color.chrome_foreground));
+        var secondary = new Color(context.GetColor(Resource.Color.chrome_hint));
+
+        if ((tab?.IconFor(item) ?? item.Favicon) is { } favicon)
+        {
+            icon.ImageTintList = null;
+            icon.SetImageBitmap(favicon);
+        }
+        else
+        {
+            icon.SetImageResource(Resource.Drawable.ic_globe);
+            icon.ImageTintList = ColorStateList.ValueOf(secondary);
+        }
+
+        var address = item.Url ?? "";
+        var pageTitle = item.Title;
+        title.Text = !string.IsNullOrWhiteSpace(pageTitle) && pageTitle != address
+            ? pageTitle
+            : Android.Net.Uri.Parse(address)?.Host ?? address;
+        title.SetTextColor(foreground);
+        title.SetTypeface(null, isCurrent ? TypefaceStyle.Bold : TypefaceStyle.Normal);
+        url.Text = address;
+        url.SetTextColor(secondary);
+        url.Visibility = ViewStates.Visible;
+
+        // The page the tab is on: the same rounded card as the current tab in the tab list.
+        int pl = view.PaddingLeft, pt = view.PaddingTop, pr = view.PaddingRight, pb = view.PaddingBottom;
+        if (isCurrent)
+        {
+            var density = context.Resources!.DisplayMetrics!.Density;
+            var card = new GradientDrawable();
+            card.SetColor(context.GetColor(Resource.Color.address_background));
+            card.SetCornerRadius(16 * density);
+            int h = (int)(8 * density), v = (int)(2 * density);
+            view.Background = new InsetDrawable(card, h, v, h, v);
+        }
+        else
+        {
+            view.Background = null;
+        }
+        view.SetPadding(pl, pt, pr, pb);
+        return view;
+    }
+}

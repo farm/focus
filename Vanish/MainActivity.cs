@@ -40,7 +40,6 @@ public partial class MainActivity : Activity, ITabHost
     ProgressBar progress = null!;
     TextView tabButton = null!;
     EditText address = null!;
-    ImageButton newTabButton = null!;
     GestureDetector swipeDetector = null!;
 
     View? fullscreenView;
@@ -66,15 +65,14 @@ public partial class MainActivity : Activity, ITabHost
         progress = FindViewById<ProgressBar>(Resource.Id.progress)!;
         tabButton = FindViewById<TextView>(Resource.Id.tab_button)!;
         address = FindViewById<EditText>(Resource.Id.address)!;
-        newTabButton = FindViewById<ImageButton>(Resource.Id.new_tab)!;
 
         SetUpWindow();
         SetUpAddressBar();
         SetUpTabScreen();
         SetUpUndo();
+        SetUpHistory();
 
         tabButton.Click += (_, _) => ShowTabScreen();
-        newTabButton.Click += (_, _) => OpenTab(null, focusAddress: true);
 
         if (OperatingSystem.IsAndroidVersionAtLeast(33))
             OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackCallback(HandleBack));
@@ -83,11 +81,11 @@ public partial class MainActivity : Activity, ITabHost
 
         // Tabs the user kept from earlier sessions come back in front of the fresh tab
         // (reachable from the tab list or by swiping), and load only when first shown.
-        foreach (var (savedUrl, savedTitle) in PinnedTabs.Load(this))
+        foreach (var entry in PinnedTabs.Load(this))
         {
             var kept = CreateTab(null);
             kept.Pinned = true;
-            kept.Restore(savedUrl, savedTitle);
+            kept.Restore(entry);
             tabs.Add(kept);
         }
 
@@ -224,9 +222,9 @@ public partial class MainActivity : Activity, ITabHost
         tabButton.Background = new InsetDrawable(counter, inset);
         tabButton.SetTextColor(new Color(onChrome));
 
-        newTabButton.ImageTintList = ColorStateList.ValueOf(new Color(onChrome));
         ApplyTabScreenColors();
         ApplyUndoColors();
+        ApplyHistoryColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
 
@@ -337,7 +335,7 @@ public partial class MainActivity : Activity, ITabHost
     }
 
     /// <summary>Kept tabs closed with Back this session: still saved, so they reopen next launch.</summary>
-    readonly List<(string Url, string Title)> parkedKept = new();
+    readonly List<KeptEntry> parkedKept = new();
 
     /// <summary>The tab shown before the current one, for Back to return to.</summary>
     BrowserTab? lastViewed;
@@ -589,6 +587,11 @@ public partial class MainActivity : Activity, ITabHost
             HideFullscreen();
             return;
         }
+        if (HistoryVisible)
+        {
+            HideHistory();
+            return;
+        }
         if (TabScreenVisible)
         {
             TabScreenBack();
@@ -613,7 +616,7 @@ public partial class MainActivity : Activity, ITabHost
                 // reopens next launch. Its close button, a swipe or the pin forget it.
                 var park = tab.Pinned && tab.Url.Length > 0;
                 if (park)
-                    parkedKept.Add((tab.Url, tab.PageTitle));
+                    parkedKept.Add(tab.ToKeptEntry()); // with its history
                 CloseTab(tab, parked: park);
                 return;
             }

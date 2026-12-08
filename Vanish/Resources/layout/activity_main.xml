@@ -41,20 +41,10 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="4dp"
+                android:paddingStart="8dp"
                 android:paddingTop="4dp"
                 android:paddingEnd="4dp"
                 android:paddingBottom="8dp">
-
-                <TextView
-                    android:id="@+id/tab_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
 
                 <EditText
                     android:id="@+id/address"
@@ -71,16 +61,68 @@
                     android:singleLine="true"
                     android:textSize="16sp" />
 
-                <ImageButton
-                    android:id="@+id/new_tab"
+                <TextView
+                    android:id="@+id/tab_button"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/menu_button"
+                    android:layout_width="40dp"
+                    android:layout_height="48dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/new_tab"
-                    android:src="@drawable/ic_add"
-                    android:tooltipText="@string/new_tab" />
+                    android:contentDescription="@string/more_options"
+                    android:src="@drawable/ic_more"
+                    android:tooltipText="@string/more_options" />
             </LinearLayout>
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- History of the current tab, newest first. Back closes it. -->
+    <LinearLayout
+        android:id="@+id/history_screen"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/history_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="4dp"
+            android:text="@string/history"
+            android:textSize="14sp" />
+
+        <ListView
+            android:id="@+id/history_list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:divider="@null"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp" />
+
+        <TextView
+            android:id="@+id/history_empty"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="@string/history_empty"
+            android:textSize="16sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- Full-screen tab list. Its toolbar sits at the bottom, where the address bar is. -->
