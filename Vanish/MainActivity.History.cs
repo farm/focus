@@ -115,8 +115,8 @@ public partial class MainActivity
             var field = popup.Class.GetDeclaredField("mPopup");
             field.Accessible = true;
             var helper = field.Get(popup);
-            helper?.Class.GetMethod("setForceShowIcon", Java.Lang.Boolean.Type)
-                .Invoke(helper, Java.Lang.Boolean.True);
+            helper?.Class.GetMethod("setForceShowIcon", Java.Lang.Boolean.Type!)
+                .Invoke(helper, Java.Lang.Boolean.True!);
         }
         catch (Java.Lang.Exception)
         {

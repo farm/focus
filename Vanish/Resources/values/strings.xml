@@ -34,5 +34,9 @@
     <string name="back">Back</string>
     <string name="forward">Forward</string>
     <string name="history">History</string>
+    <string name="lock_text">Your tabs are hidden until you unlock</string>
+    <string name="unlock">Unlock</string>
+    <string name="unlock_title">Unlock Vanish</string>
+    <string name="cancel">Cancel</string>
     <string name="history_empty">Nothing here yet</string>
 </resources>

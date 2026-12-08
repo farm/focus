@@ -71,6 +71,7 @@ public partial class MainActivity : Activity, ITabHost
         SetUpTabScreen();
         SetUpUndo();
         SetUpHistory();
+        SetUpLock();
 
         tabButton.Click += (_, _) => ShowTabScreen();
 
@@ -89,8 +90,14 @@ public partial class MainActivity : Activity, ITabHost
             tabs.Add(kept);
         }
 
+        var hasKept = tabs.Count > 0;
         var url = UrlFromIntent(Intent);
         OpenTab(url, focusAddress: url is null);
+
+        // Kept tabs are there to see: lock. A blank start (or just a link opened from
+        // another app) has nothing from earlier to hide.
+        if (hasKept)
+            Lock();
     }
 
     protected override void OnNewIntent(Intent? intent)
@@ -115,6 +122,8 @@ public partial class MainActivity : Activity, ITabHost
     protected override void OnResume()
     {
         base.OnResume();
+        if (ResumeLocked())
+            return; // the page stays paused (no sound, no scripts) until unlocked
         Current?.View.OnResume();
         Current?.View.ResumeTimers();
     }
@@ -225,6 +234,7 @@ public partial class MainActivity : Activity, ITabHost
         ApplyTabScreenColors();
         ApplyUndoColors();
         ApplyHistoryColors();
+        ApplyLockColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
 
@@ -360,10 +370,14 @@ public partial class MainActivity : Activity, ITabHost
 
     void ShowKeyboard()
     {
+        if (locked)
+            return; // typing must not reach the hidden address bar
         address.RequestFocus();
         // Give a just-dismissed dialog time to hand window focus back.
         address.PostDelayed(() =>
         {
+            if (locked)
+                return;
             address.RequestFocus();
             var imm = (InputMethodManager?)GetSystemService(InputMethodService);
             imm?.ShowSoftInput(address, ShowFlags.Implicit);
@@ -582,6 +596,11 @@ public partial class MainActivity : Activity, ITabHost
 
     void HandleBack()
     {
+        if (locked)
+        {
+            MoveTaskToBack(true); // leave, but keep the tabs (closing would erase them)
+            return;
+        }
         if (fullscreenView is not null)
         {
             HideFullscreen();
@@ -774,6 +793,7 @@ public partial class MainActivity : Activity, ITabHost
         try
         {
             StartActivityForResult(parameters.CreateIntent(), FileChooserRequest);
+            leavingForChooser = true;
             return true;
         }
         catch (ActivityNotFoundException)
@@ -785,6 +805,8 @@ public partial class MainActivity : Activity, ITabHost
 
     protected override void OnActivityResult(int requestCode, [GeneratedEnum] Result resultCode, Intent? data)
     {
+        if (HandleUnlockResult(requestCode, resultCode))
+            return;
         if (requestCode != FileChooserRequest)
         {
             base.OnActivityResult(requestCode, resultCode, data);
@@ -796,5 +818,6 @@ public partial class MainActivity : Activity, ITabHost
             : new Java.Lang.Object(JNIEnv.NewArray(uris), JniHandleOwnership.TransferLocalRef);
         fileCallback?.OnReceiveValue(value);
         fileCallback = null;
+        leavingForChooser = false;
     }
 }
