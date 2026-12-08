@@ -12,8 +12,6 @@ namespace Vanish;
 // back/forward list, newest first. Tapping an entry jumps there within the tab's history.
 public partial class MainActivity
 {
-    const int MenuHistory = 1;
-
     ImageButton menuButton = null!;
     View historyScreen = null!;
     TextView historyTitle = null!;
@@ -42,42 +40,66 @@ public partial class MainActivity
                 tab.View.GoBackOrForward(steps);
         };
 
-        menuButton.Click += (_, _) =>
-        {
-            address.ClearFocus();
-            var tab = Current;
-            tab?.EnsureLoaded();
-            var list = tab?.View.CopyBackForwardList();
-            var index = list?.CurrentIndex ?? -1;
-
-            var popup = new PopupMenu(this, menuButton);
-            AddNavItem(popup.Menu!, MenuBack, Resource.Drawable.ic_arrow_back, Resource.String.back,
-                list, index - 1, tab?.View.CanGoBack() == true);
-            AddNavItem(popup.Menu!, MenuForward, Resource.Drawable.ic_arrow_forward, Resource.String.forward,
-                list, index + 1, tab?.View.CanGoForward() == true);
-            var history = popup.Menu!.Add(0, MenuHistory, 2, Resource.String.history)!;
-            history.SetIcon(MenuIcon(Resource.Drawable.ic_history, true));
-            ForceShowIcons(popup);
-            popup.MenuItemClick += (_, e) =>
-            {
-                switch (e.Item?.ItemId)
-                {
-                    case MenuBack when tab?.View.CanGoBack() == true: tab.View.GoBack(); break;
-                    case MenuForward when tab?.View.CanGoForward() == true: tab.View.GoForward(); break;
-                    case MenuHistory: ShowHistory(); break;
-                }
-            };
-            popup.Show();
-        };
+        menuButton.Click += (_, _) => ShowMenu();
     }
 
-    const int MenuBack = 2, MenuForward = 3;
-    const int MaxMenuTitle = 40;
+    const int MaxMenuTitle = 60;
 
-    /// <summary>A Back or Forward item labelled with the page it leads to, disabled when there is none.</summary>
-    void AddNavItem(IMenu menu, int id, int icon, int fallback, WebBackForwardList? list, int target, bool enabled)
+    /// <summary>
+    /// The "..." menu: a full-width sheet just above the bottom bar with Back and Forward
+    /// (each naming, and showing the icon of, the page it leads to) and History.
+    /// </summary>
+    void ShowMenu()
+    {
+        address.ClearFocus();
+        var tab = Current;
+        tab?.EnsureLoaded();
+        var list = tab?.View.CopyBackForwardList();
+        var index = list?.CurrentIndex ?? -1;
+        var density = Resources!.DisplayMetrics!.Density;
+
+        var sheet = new LinearLayout(this) { Orientation = Android.Widget.Orientation.Vertical };
+        var pad = (int)(8 * density);
+        sheet.SetPadding(0, pad, 0, pad);
+        var card = new GradientDrawable();
+        card.SetColor(GetColor(Resource.Color.address_background));
+        var r = 20 * density;
+        card.SetCornerRadii(new[] { r, r, r, r, 0f, 0f, 0f, 0f }); // rounded top, flush with the bar
+        sheet.Background = card;
+
+        var popup = new PopupWindow(sheet, ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, true)
+        {
+            Elevation = 8 * density,
+            OutsideTouchable = true,
+        };
+        popup.SetBackgroundDrawable(new ColorDrawable(Color.Transparent)); // lets outside taps and Back dismiss it
+
+        void Run(Action action)
+        {
+            popup.Dismiss();
+            action();
+        }
+
+        sheet.AddView(NavRow(Resource.Drawable.ic_arrow_back, Resource.String.back, tab, list, index - 1,
+            tab?.View.CanGoBack() == true, () => Run(() => tab!.View.GoBack())));
+        sheet.AddView(NavRow(Resource.Drawable.ic_arrow_forward, Resource.String.forward, tab, list, index + 1,
+            tab?.View.CanGoForward() == true, () => Run(() => tab!.View.GoForward())));
+        sheet.AddView(MenuRow(Resource.Drawable.ic_history, null, GetString(Resource.String.history), true,
+            () => Run(ShowHistory)));
+
+        // Sit directly on top of the bottom bar, across the whole window.
+        var at = new int[2];
+        bottomBar.GetLocationInWindow(at);
+        sheet.Measure(View.MeasureSpec.MakeMeasureSpec(root.Width, MeasureSpecMode.Exactly),
+            View.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
+        popup.ShowAtLocation(root, GravityFlags.Top | GravityFlags.Left, 0, at[1] - sheet.MeasuredHeight);
+    }
+
+    /// <summary>A Back or Forward row naming the page it leads to, disabled when there is none.</summary>
+    View NavRow(int arrow, int fallback, BrowserTab? tab, WebBackForwardList? list, int target, bool enabled, Action onClick)
     {
         var label = GetString(fallback);
+        Bitmap? favicon = null;
         if (enabled && list?.GetItemAtIndex(target) is { } item)
         {
             var url = item.Url ?? "";
@@ -88,40 +110,60 @@ public partial class MainActivity
                 title = title[..(MaxMenuTitle - 1)].TrimEnd() + "…";
             if (title.Length > 0)
                 label = title;
+            favicon = tab?.IconFor(item); // no icon yet: the globe stands in below
         }
-        var menuItem = menu.Add(0, id, id == MenuBack ? 0 : 1, label)!;
-        menuItem.SetEnabled(enabled);
-        menuItem.SetIcon(MenuIcon(icon, enabled));
+        return MenuRow(arrow, enabled ? favicon ?? (object)Resource.Drawable.ic_globe : null, label, enabled, onClick);
     }
 
-    Drawable MenuIcon(int resource, bool enabled)
+    /// <summary>One menu row: icon, optional page icon (bitmap or drawable id), label.</summary>
+    View MenuRow(int icon, object? pageIcon, string label, bool enabled, Action onClick)
     {
-        var drawable = GetDrawable(resource)!.Mutate()!;
-        drawable.SetTint(GetColor(Resource.Color.chrome_foreground));
-        drawable.Alpha = enabled ? 255 : 97; // the 38% disabled alpha Android uses for text
-        return drawable;
-    }
+        var density = Resources!.DisplayMetrics!.Density;
+        int Dp(float v) => (int)(v * density);
+        var foreground = new Color(GetColor(Resource.Color.chrome_foreground));
 
-    /// <summary>PopupMenu hides item icons unless asked; the public switch only exists from API 29.</summary>
-    static void ForceShowIcons(PopupMenu popup)
-    {
-        if (OperatingSystem.IsAndroidVersionAtLeast(29))
+        var row = new LinearLayout(this) { Orientation = Android.Widget.Orientation.Horizontal };
+        row.SetGravity(GravityFlags.CenterVertical);
+        row.SetMinimumHeight(Dp(52));
+        row.SetPadding(Dp(20), 0, Dp(20), 0);
+        row.Enabled = enabled;
+        row.Alpha = enabled ? 1f : 0.38f; // Android's disabled alpha
+        if (enabled)
         {
-            popup.SetForceShowIcon(true);
-            return;
+            row.Clickable = true;
+            row.Background = new RippleDrawable(
+                ColorStateList.ValueOf(new Color(GetColor(Resource.Color.chrome_hint))), null, new ColorDrawable(Color.White));
+            row.Click += (_, _) => onClick();
         }
-        try
+
+        var iconView = new ImageView(this);
+        iconView.SetImageResource(icon);
+        iconView.ImageTintList = ColorStateList.ValueOf(foreground);
+        row.AddView(iconView, new LinearLayout.LayoutParams(Dp(24), Dp(24)) { MarginEnd = Dp(16) });
+
+        if (pageIcon is not null)
         {
-            var field = popup.Class.GetDeclaredField("mPopup");
-            field.Accessible = true;
-            var helper = field.Get(popup);
-            helper?.Class.GetMethod("setForceShowIcon", Java.Lang.Boolean.Type!)
-                .Invoke(helper, Java.Lang.Boolean.True!);
+            var page = new ImageView(this);
+            page.SetScaleType(ImageView.ScaleType.FitCenter!);
+            if (pageIcon is Bitmap bitmap)
+            {
+                page.SetImageBitmap(bitmap);
+            }
+            else
+            {
+                page.SetImageResource((int)pageIcon);
+                page.ImageTintList = ColorStateList.ValueOf(new Color(GetColor(Resource.Color.chrome_hint)));
+            }
+            row.AddView(page, new LinearLayout.LayoutParams(Dp(20), Dp(20)) { MarginEnd = Dp(12) });
         }
-        catch (Java.Lang.Exception)
-        {
-            // Text-only items are fine.
-        }
+
+        var text = new TextView(this) { Text = label };
+        text.SetTextColor(foreground);
+        text.SetTextSize(Android.Util.ComplexUnitType.Sp, 16);
+        text.SetSingleLine(true);
+        text.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
+        row.AddView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
+        return row;
     }
 
     void ShowHistory()
