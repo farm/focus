@@ -170,6 +170,7 @@ public partial class MainActivity : Activity, ITabHost
     public override void OnConfigurationChanged(Configuration newConfig)
     {
         base.OnConfigurationChanged(newConfig);
+        OnSystemConfigurationChanged(newConfig);
         ApplyColors(); // light/dark may have changed
     }
 

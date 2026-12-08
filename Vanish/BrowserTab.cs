@@ -90,8 +90,18 @@ sealed class BrowserTab
     IReadOnlyDictionary<string, string>? savedIcons;
     readonly Dictionary<string, Bitmap?> decodedIcons = new();
 
-    internal void SetUrl(string? value) =>
+    internal void SetUrl(string? value)
+    {
         url = value is null or "about:blank" ? "" : value;
+        if (url.Length > 0)
+            PageHost = Android.Net.Uri.Parse(url)?.Host;
+    }
+
+    /// <summary>
+    /// The host of the page shown (or being loaded), for the ad blocker on network threads:
+    /// set as soon as the page's own request goes out, ahead of the page's subresources.
+    /// </summary>
+    public volatile string? PageHost;
 
     internal void HistoryChanged() => historyVersion++;
 
@@ -201,6 +211,19 @@ sealed class TabWebViewClient : WebViewClient
         if (request!.HasGesture || request.IsRedirect)
             host.OpenExternal(tab, uri.ToString()!);
         return true;
+    }
+
+    public override WebResourceResponse? ShouldInterceptRequest(WebView? view, IWebResourceRequest? request)
+    {
+        if (request is null)
+            return null;
+        if (request.IsForMainFrame)
+        {
+            // Pages themselves always load; note which one so its requests are judged by it.
+            tab.PageHost = request.Url?.Host;
+            return null;
+        }
+        return AdBlocker.Intercept(request, tab.PageHost);
     }
 
     public override void OnPageStarted(WebView? view, string? url, Bitmap? favicon)

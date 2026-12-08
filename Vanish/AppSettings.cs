@@ -9,6 +9,8 @@ namespace Vanish;
 static class AppSettings
 {
     const string LockKey = "lock";
+    const string ThemeKey = "theme";
+    const string AdBlockKey = "adblock";
 
     static Dictionary<string, string>? values;
     static string? path;
@@ -18,6 +20,20 @@ static class AppSettings
     {
         get => Get(LockKey) != "off";
         set => Set(LockKey, value ? "on" : "off");
+    }
+
+    /// <summary>Block ad requests with the built-in EasyList. On by default.</summary>
+    public static bool AdBlockEnabled
+    {
+        get => Get(AdBlockKey) != "off";
+        set => Set(AdBlockKey, value ? "on" : "off");
+    }
+
+    /// <summary>Light, dark, or whatever the phone uses (the default).</summary>
+    public static AppTheme Theme
+    {
+        get => Get(ThemeKey) switch { "light" => AppTheme.Light, "dark" => AppTheme.Dark, _ => AppTheme.System };
+        set => Set(ThemeKey, value switch { AppTheme.Light => "light", AppTheme.Dark => "dark", _ => "system" });
     }
 
     public static void Load(Context context)
@@ -61,3 +77,5 @@ static class AppSettings
         }
     }
 }
+
+enum AppTheme { System, Light, Dark }

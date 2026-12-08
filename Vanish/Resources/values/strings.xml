@@ -43,4 +43,10 @@
     <string name="setting_lock">Lock with fingerprint</string>
     <string name="setting_lock_summary">Ask for your fingerprint or screen lock when Vanish opens with tabs, or when you come back to it</string>
     <string name="setting_lock_no_screen_lock">Set up a screen lock on this phone to use this</string>
+    <string name="setting_adblock">Block ads</string>
+    <string name="setting_adblock_summary">Stop pages loading ads, using the built-in EasyList. Applies to pages loaded from now on</string>
+    <string name="setting_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

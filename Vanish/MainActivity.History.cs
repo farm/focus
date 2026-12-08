@@ -90,11 +90,25 @@ public partial class MainActivity
             () => Run(ShowSettings)));
 
         // Sit directly on top of the bottom bar, across the whole window.
-        var at = new int[2];
-        bottomBar.GetLocationInWindow(at);
-        sheet.Measure(View.MeasureSpec.MakeMeasureSpec(root.Width, MeasureSpecMode.Exactly),
-            View.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
-        popup.ShowAtLocation(root, GravityFlags.Top | GravityFlags.Left, 0, at[1] - sheet.MeasuredHeight);
+        int Top()
+        {
+            var at = new int[2];
+            bottomBar.GetLocationInWindow(at);
+            sheet.Measure(View.MeasureSpec.MakeMeasureSpec(root.Width, MeasureSpecMode.Exactly),
+                View.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
+            return at[1] - sheet.MeasuredHeight;
+        }
+        popup.ShowAtLocation(root, GravityFlags.Top | GravityFlags.Left, 0, Top());
+
+        // The bar moves after the menu opens when the keyboard was up (opening the menu
+        // closes it) or the window resizes: follow it.
+        void Follow(object? sender, View.LayoutChangeEventArgs e)
+        {
+            if (popup.IsShowing)
+                popup.Update(0, Top(), -1, -1);
+        }
+        bottomBar.LayoutChange += Follow;
+        popup.DismissEvent += (_, _) => bottomBar.LayoutChange -= Follow;
     }
 
     /// <summary>A Back or Forward row naming the page it leads to, disabled when there is none.</summary>

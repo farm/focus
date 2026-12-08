@@ -1,4 +1,6 @@
+using Android.App;
 using Android.Content.Res;
+using Android.Graphics.Drawables;
 using Android.Graphics;
 using Android.Views;
 using Android.Widget;
@@ -13,6 +15,15 @@ public partial class MainActivity
     TextView lockTitle = null!;
     TextView lockSummary = null!;
     Switch lockSwitch = null!;
+    TextView adBlockTitle = null!;
+    TextView adBlockSummary = null!;
+    Switch adBlockSwitch = null!;
+    TextView themeTitle = null!;
+    View themeChoices = null!;
+    (AppTheme Theme, TextView View)[] themeButtons = null!;
+
+    // The phone's own light/dark bits; below Android 12 we override them in our Resources.
+    UiMode systemNight;
 
     bool SettingsVisible => settingsScreen.Visibility == ViewStates.Visible;
 
@@ -31,6 +42,74 @@ public partial class MainActivity
             AppSettings.LockEnabled = !AppSettings.LockEnabled;
             UpdateSettings();
         };
+
+        AdBlocker.Init(this); // starts parsing the list in the background, ahead of the first page
+        adBlockTitle = FindViewById<TextView>(Resource.Id.setting_adblock_title)!;
+        adBlockSummary = FindViewById<TextView>(Resource.Id.setting_adblock_summary)!;
+        adBlockSwitch = FindViewById<Switch>(Resource.Id.setting_adblock_switch)!;
+        FindViewById(Resource.Id.setting_adblock)!.Click += (_, _) =>
+        {
+            AppSettings.AdBlockEnabled = !AppSettings.AdBlockEnabled;
+            AdBlocker.SetEnabled(AppSettings.AdBlockEnabled);
+            UpdateSettings();
+        };
+
+        themeTitle = FindViewById<TextView>(Resource.Id.setting_theme_title)!;
+        themeChoices = FindViewById(Resource.Id.setting_theme_choices)!;
+        themeButtons = new[]
+        {
+            (AppTheme.System, FindViewById<TextView>(Resource.Id.setting_theme_system)!),
+            (AppTheme.Light, FindViewById<TextView>(Resource.Id.setting_theme_light)!),
+            (AppTheme.Dark, FindViewById<TextView>(Resource.Id.setting_theme_dark)!),
+        };
+        foreach (var (theme, button) in themeButtons)
+        {
+            button.Click += (_, _) =>
+            {
+                if (AppSettings.Theme == theme)
+                    return;
+                AppSettings.Theme = theme;
+                ApplyTheme();
+                ApplyColors();
+            };
+        }
+
+        systemNight = Resources!.Configuration!.UiMode & UiMode.NightMask;
+        ApplyTheme();
+    }
+
+    /// <summary>
+    /// Puts the chosen theme into effect. Android 12+ keeps a per-app night mode and reports
+    /// the switch through OnConfigurationChanged; below that we patch our own Resources'
+    /// uiMode, which the colour lookups (and IsNight) then follow.
+    /// </summary>
+    void ApplyTheme()
+    {
+        var theme = AppSettings.Theme;
+        if (OperatingSystem.IsAndroidVersionAtLeast(31))
+        {
+            var mode = theme switch { AppTheme.Light => UiNightMode.No, AppTheme.Dark => UiNightMode.Yes, _ => UiNightMode.Auto };
+            ((UiModeManager)GetSystemService(UiModeService)!).SetApplicationNightMode((int)mode);
+            return;
+        }
+
+        var night = theme switch { AppTheme.Light => UiMode.NightNo, AppTheme.Dark => UiMode.NightYes, _ => systemNight };
+        var config = new Configuration(Resources!.Configuration);
+        if ((config.UiMode & UiMode.NightMask) == night)
+            return;
+        config.UiMode = (config.UiMode & ~UiMode.NightMask) | night;
+#pragma warning disable CA1422 // the way to override resources in place below Android 12
+        Resources.UpdateConfiguration(config, Resources.DisplayMetrics);
+#pragma warning restore CA1422
+    }
+
+    /// <summary>A configuration change carries the phone's own light/dark state: put ours back over it.</summary>
+    void OnSystemConfigurationChanged(Configuration newConfig)
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(31))
+            return;
+        systemNight = newConfig.UiMode & UiMode.NightMask;
+        ApplyTheme();
     }
 
     void ShowSettings()
@@ -55,6 +134,37 @@ public partial class MainActivity
         lockSwitch.Checked = AppSettings.LockEnabled;
         // Without a screen lock there is nothing to check against, so the lock never shows.
         lockSummary.SetText(IsDeviceSecure() ? Resource.String.setting_lock_summary : Resource.String.setting_lock_no_screen_lock);
+        adBlockSwitch.Checked = AppSettings.AdBlockEnabled;
+        UpdateThemeButtons();
+    }
+
+    void UpdateThemeButtons()
+    {
+        var foreground = new Color(GetColor(Resource.Color.chrome_foreground));
+        var hint = new Color(GetColor(Resource.Color.chrome_hint));
+        var accent = new Color(GetColor(Resource.Color.accent));
+        var density = Resources!.DisplayMetrics!.Density;
+        var radius = 22 * density;
+
+        // A rounded track in the address-bar colour, with the chosen segment outlined.
+        var track = new GradientDrawable();
+        track.SetColor(GetColor(Resource.Color.address_background));
+        track.SetCornerRadius(radius);
+        themeChoices.Background = track;
+
+        foreach (var (theme, button) in themeButtons)
+        {
+            var selected = AppSettings.Theme == theme;
+            var pill = new GradientDrawable();
+            pill.SetCornerRadius(radius);
+            pill.SetColor(selected ? Color.Argb(60, accent.R, accent.G, accent.B) : Color.Transparent);
+            if (selected)
+                pill.SetStroke((int)Math.Round(1.5 * density), accent);
+            button.Background = new RippleDrawable(ColorStateList.ValueOf(Color.Argb(40, hint.R, hint.G, hint.B)), pill, null);
+            button.SetTextColor(selected ? foreground : hint);
+            button.SetTypeface(null, selected ? TypefaceStyle.Bold : TypefaceStyle.Normal);
+            button.Selected = selected;
+        }
     }
 
     void ApplySettingsColors()
@@ -67,10 +177,17 @@ public partial class MainActivity
         settingsTitle.SetTextColor(hint);
         lockTitle.SetTextColor(foreground);
         lockSummary.SetTextColor(hint);
+        themeTitle.SetTextColor(foreground);
+        UpdateThemeButtons();
 
         int[][] states = { new[] { Android.Resource.Attribute.StateChecked }, Array.Empty<int>() };
         // Off: a thumb in the text colour on a faint track, so it reads in light and dark.
-        lockSwitch.ThumbTintList = new ColorStateList(states, new int[] { accent, foreground });
-        lockSwitch.TrackTintList = new ColorStateList(states, new int[] { Color.Argb(110, accent.R, accent.G, accent.B), hint });
+        adBlockTitle.SetTextColor(foreground);
+        adBlockSummary.SetTextColor(hint);
+        foreach (var toggle in new[] { lockSwitch, adBlockSwitch })
+        {
+            toggle.ThumbTintList = new ColorStateList(states, new int[] { accent, foreground });
+            toggle.TrackTintList = new ColorStateList(states, new int[] { Color.Argb(110, accent.R, accent.G, accent.B), hint });
+        }
     }
 }
