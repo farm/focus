@@ -71,6 +71,7 @@ public partial class MainActivity : Activity, ITabHost
         SetUpWindow();
         SetUpAddressBar();
         SetUpTabScreen();
+        SetUpUndo();
 
         tabButton.Click += (_, _) => ShowTabScreen();
         newTabButton.Click += (_, _) => OpenTab(null, focusAddress: true);
@@ -139,7 +140,10 @@ public partial class MainActivity : Activity, ITabHost
         // in-memory state (WebView caches, renderer, JS heaps) outlives the session.
         try
         {
-            PinnedTabs.Save(this, tabs); // the latest addresses/titles of kept tabs
+            SaveKept(); // the latest addresses/titles of kept tabs
+            if (closed is { } pending)
+                tabs.Add(pending.Tab); // a tab waiting on Undo gets wiped with the rest
+            closed = null;
             DataWiper.WipeRuntime(this, tabs.Select(t => t.View));
             foreach (var tab in tabs)
                 tab.Destroy();
@@ -222,6 +226,7 @@ public partial class MainActivity : Activity, ITabHost
 
         newTabButton.ImageTintList = ColorStateList.ValueOf(new Color(onChrome));
         ApplyTabScreenColors();
+        ApplyUndoColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
 
@@ -331,12 +336,25 @@ public partial class MainActivity : Activity, ITabHost
             address.Text = Current?.Url ?? "";
     }
 
+    /// <summary>Kept tabs closed with Back this session: still saved, so they reopen next launch.</summary>
+    readonly List<(string Url, string Title)> parkedKept = new();
+
+    /// <summary>The tab shown before the current one, for Back to return to.</summary>
+    BrowserTab? lastViewed;
+
+    void SaveKept() => PinnedTabs.Save(this, tabs, parkedKept);
+
+    /// <summary>The user explicitly let go of this address: don't bring it back from the parked list either.</summary>
+    void ForgetParked(string url) => parkedKept.RemoveAll(p => p.Url == url);
+
     void TogglePin(BrowserTab tab)
     {
         if (tab.Url.Length == 0)
             return;
         tab.Pinned = !tab.Pinned;
-        PinnedTabs.Save(this, tabs);
+        if (!tab.Pinned)
+            ForgetParked(tab.Url);
+        SaveKept();
         if (TabScreenVisible)
             tabAdapter.NotifyDataSetChanged();
         Toast.MakeText(this, tab.Pinned ? Resource.String.tab_pinned : Resource.String.tab_unpinned, ToastLength.Short)!.Show();
@@ -408,7 +426,11 @@ public partial class MainActivity : Activity, ITabHost
         return tab;
     }
 
-    void CloseTab(BrowserTab tab)
+    /// <summary>
+    /// Closes a tab. Unless <paramref name="undoable"/> is false (or the tab was blank),
+    /// it stays alive off-screen for a few seconds behind an Undo bar.
+    /// </summary>
+    void CloseTab(BrowserTab tab, bool undoable = true, bool parked = false)
     {
         var index = tabs.IndexOf(tab);
         if (index < 0)
@@ -420,20 +442,27 @@ public partial class MainActivity : Activity, ITabHost
         foreach (var t in tabs.Where(t => t.Opener == tab))
             t.Opener = null;
         ParkFocus();
-        tab.Destroy();
+        if (undoable && !IsUnused(tab))
+            RememberClosed(tab, index, wasCurrent, parked);
+        else
+            tab.Destroy();
         if (tab.Pinned)
-            PinnedTabs.Save(this, tabs); // closing a kept tab stops keeping it
+            SaveKept(); // closing a kept tab stops keeping it (unless Back parked it)
 
         if (tabs.Count == 0)
         {
             current = -1;
-            OpenTab(null, focusAddress: true);
+            autoBlank = OpenTab(null, focusAddress: true);
             return;
         }
 
         if (wasCurrent)
         {
-            var next = opener is not null && tabs.Contains(opener) ? tabs.IndexOf(opener) : Math.Min(index, tabs.Count - 1);
+            // Back to where the user came from: the tab that opened this one, else the one
+            // they last looked at, else the neighbour on the left.
+            var next = opener is not null && tabs.Contains(opener) ? tabs.IndexOf(opener)
+                : lastViewed is not null && tabs.Contains(lastViewed) ? tabs.IndexOf(lastViewed)
+                : Math.Max(0, index - 1);
             current = -1;
             ShowTab(next);
         }
@@ -450,6 +479,10 @@ public partial class MainActivity : Activity, ITabHost
         var previous = Current;
         if (previous is not null && !previous.IsDestroyed && index != current)
             previous.View.OnPause();
+        if (previous is not null && previous != tabs[index])
+            lastViewed = previous;
+        else if (lastViewed == tabs[index])
+            lastViewed = null;
 
         var editing = address.HasFocus;
         ParkFocus();
@@ -573,14 +606,19 @@ public partial class MainActivity : Activity, ITabHost
                 tab.View.GoBack();
                 return;
             }
-            // A tab opened from a link: back closes it and returns to its opener.
-            if (tab.Opener is not null && tabs.Count > 1)
+            // Back past a tab's first page closes the tab and returns to the previous one.
+            if (tabs.Count > 1)
             {
-                CloseTab(tab);
+                // A kept tab closed this way is only gone for this session: it still
+                // reopens next launch. Its close button, a swipe or the pin forget it.
+                var park = tab.Pinned && tab.Url.Length > 0;
+                if (park)
+                    parkedKept.Add((tab.Url, tab.PageTitle));
+                CloseTab(tab, parked: park);
                 return;
             }
         }
-        // Nothing left to go back to: close the app, which erases everything.
+        // Back from the last tab: close the app, which erases everything.
         FinishAndRemoveTask();
     }
 
@@ -594,7 +632,7 @@ public partial class MainActivity : Activity, ITabHost
         if (TabScreenVisible)
             tabAdapter.NotifyDataSetChanged(); // titles/favicons arriving for any tab
         if (tab.Pinned)
-            PinnedTabs.Save(this, tabs); // a kept tab follows its navigation (writes only on change)
+            SaveKept(); // a kept tab follows its navigation (writes only on change)
         UpdateTabCounter(); // a blank tab starts counting once something loads in it
         if (tab != Current)
             return;
@@ -610,7 +648,8 @@ public partial class MainActivity : Activity, ITabHost
         resultMsg.SendToTarget();
     }
 
-    void ITabHost.OnCloseWindowRequested(BrowserTab tab) => CloseTab(tab);
+    // The page closed itself (window.close()): nothing the user would want undone.
+    void ITabHost.OnCloseWindowRequested(BrowserTab tab) => CloseTab(tab, undoable: false);
 
     void ITabHost.OnRendererGone(BrowserTab tab)
     {

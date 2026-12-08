@@ -28,4 +28,6 @@
     <string name="unpin_tab">Stop keeping tab</string>
     <string name="tab_pinned">Tab will reopen next time</string>
     <string name="tab_unpinned">Tab will close with the app</string>
+    <string name="tab_closed">Closed %1$s</string>
+    <string name="undo">Undo</string>
 </resources>

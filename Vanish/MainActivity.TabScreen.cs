@@ -74,6 +74,8 @@ public partial class MainActivity
     /// <summary>Close a tab from the list (its close button or a swipe).</summary>
     void CloseFromTabScreen(BrowserTab tab)
     {
+        if (tab.Pinned)
+            ForgetParked(tab.Url);
         if (tabs.Count == 1)
         {
             // Closing the last tab leaves a fresh blank one: go straight to it.

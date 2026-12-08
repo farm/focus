@@ -40,10 +40,15 @@ static class PinnedTabs
         return result;
     }
 
-    /// <summary>Writes the pinned tabs, in tab order, if they changed since the last write.</summary>
-    public static void Save(Context context, IEnumerable<BrowserTab> tabs)
+    /// <summary>
+    /// Writes the pinned tabs, in tab order, then any parked entries (kept tabs closed for
+    /// this session only) not already open, if anything changed since the last write.
+    /// </summary>
+    public static void Save(Context context, IEnumerable<BrowserTab> tabs, IEnumerable<(string Url, string Title)> parked)
     {
-        var text = Serialize(tabs.Where(t => t.Pinned && t.Url.Length > 0).Select(t => (t.Url, t.PageTitle)));
+        var open = tabs.Where(t => t.Pinned && t.Url.Length > 0).Select(t => (t.Url, t.PageTitle)).ToList();
+        var entries = open.Concat(parked.Where(p => open.All(o => o.Url != p.Url))).DistinctBy(e => e.Item1);
+        var text = Serialize(entries);
         if (text == lastSaved)
             return;
         try

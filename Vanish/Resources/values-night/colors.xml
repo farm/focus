@@ -7,4 +7,6 @@
     <color name="page_background">#1C1B22</color>
     <color name="accent">#A77AFF</color>
     <color name="swipe_close">#E22850</color>
+    <!-- Undo on the inverted (light) undo bar -->
+    <color name="undo_action">#7542E5</color>
 </resources>
