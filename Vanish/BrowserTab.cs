@@ -16,6 +16,8 @@ interface ITabHost
     void ShowFullscreen(View view, WebChromeClient.ICustomViewCallback callback);
     void HideFullscreen();
     bool ShowFileChooser(IValueCallback callback, WebChromeClient.FileChooserParams parameters);
+    void OnPull(BrowserTab tab, float distance);
+    void OnPullReleased(BrowserTab tab, float distance);
 }
 
 /// <summary>One browser tab: a WebView plus the bits of state the UI shows.</summary>
@@ -25,7 +27,10 @@ sealed class BrowserTab
 
     public BrowserTab(Context context, ITabHost host)
     {
-        View = new WebView(context);
+        var view = new TabWebView(context);
+        view.Pulled = distance => host.OnPull(this, distance);
+        view.Released = distance => host.OnPullReleased(this, distance);
+        View = view;
         View.LayoutParameters = new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent);
 

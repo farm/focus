@@ -83,6 +83,18 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Pull-to-refresh: slides down from the top of the page; see MainActivity.Refresh.cs. -->
+    <ImageView
+        android:id="@+id/refresh_indicator"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="top|center_horizontal"
+        android:elevation="6dp"
+        android:importantForAccessibility="no"
+        android:padding="8dp"
+        android:src="@drawable/ic_refresh"
+        android:visibility="gone" />
+
     <!-- History of the current tab, newest first. Back closes it. -->
     <LinearLayout
         android:id="@+id/history_screen"

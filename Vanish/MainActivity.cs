@@ -72,6 +72,7 @@ public partial class MainActivity : Activity, ITabHost
         SetUpUndo();
         SetUpHistory();
         SetUpSettings();
+        SetUpRefresh();
         SetUpLock();
 
         tabButton.Click += (_, _) => ShowTabScreen();
@@ -237,6 +238,7 @@ public partial class MainActivity : Activity, ITabHost
         ApplyUndoColors();
         ApplyHistoryColors();
         ApplySettingsColors();
+        ApplyRefreshColors();
         ApplyLockColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
@@ -593,6 +595,7 @@ public partial class MainActivity : Activity, ITabHost
         var p = Current?.Progress ?? 100;
         progress.Progress = p;
         progress.Visibility = p < 100 ? ViewStates.Visible : ViewStates.Invisible;
+        UpdateRefresh();
     }
 
     // ---------------------------------------------------------------- back
