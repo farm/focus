@@ -18,6 +18,10 @@ public partial class MainActivity
     TextView adBlockTitle = null!;
     TextView adBlockSummary = null!;
     Switch adBlockSwitch = null!;
+    TextView adBlockList = null!;
+    TextView adBlockUpdate = null!;
+    bool listUpdating;
+    string? listMessage; // the outcome of the last update, shown above the list's date
     TextView themeTitle = null!;
     View themeChoices = null!;
     (AppTheme Theme, TextView View)[] themeButtons = null!;
@@ -52,6 +56,25 @@ public partial class MainActivity
             AppSettings.AdBlockEnabled = !AppSettings.AdBlockEnabled;
             AdBlocker.SetEnabled(AppSettings.AdBlockEnabled);
             UpdateSettings();
+        };
+        adBlockList = FindViewById<TextView>(Resource.Id.setting_adblock_list)!;
+        adBlockUpdate = FindViewById<TextView>(Resource.Id.setting_adblock_update)!;
+        adBlockUpdate.Click += async (_, _) =>
+        {
+            if (listUpdating)
+                return;
+            listUpdating = true;
+            listMessage = null;
+            UpdateListNote();
+            var result = await AdBlocker.UpdateAsync(); // back on the UI thread after
+            listUpdating = false;
+            listMessage = result switch
+            {
+                AdBlocker.UpdateResult.UpToDate => GetString(Resource.String.setting_adblock_up_to_date),
+                AdBlocker.UpdateResult.Failed => GetString(Resource.String.setting_adblock_update_failed),
+                _ => null,
+            };
+            UpdateListNote();
         };
 
         themeTitle = FindViewById<TextView>(Resource.Id.setting_theme_title)!;
@@ -135,7 +158,39 @@ public partial class MainActivity
         // Without a screen lock there is nothing to check against, so the lock never shows.
         lockSummary.SetText(IsDeviceSecure() ? Resource.String.setting_lock_summary : Resource.String.setting_lock_no_screen_lock);
         adBlockSwitch.Checked = AppSettings.AdBlockEnabled;
+        UpdateListNote();
         UpdateThemeButtons();
+    }
+
+    void UpdateListNote()
+    {
+        adBlockUpdate.SetText(listUpdating ? Resource.String.setting_adblock_updating : Resource.String.setting_adblock_update);
+        adBlockUpdate.Enabled = !listUpdating;
+        adBlockUpdate.Alpha = listUpdating ? 0.5f : 1f;
+
+        var list = AdBlocker.CurrentList();
+        string note;
+        if (list.Downloaded && list.FetchedUtc is { } fetched)
+        {
+            var when = Android.Text.Format.DateUtils.FormatDateTime(this, new DateTimeOffset(fetched).ToUnixTimeMilliseconds(),
+                Android.Text.Format.FormatStyleFlags.ShowDate | Android.Text.Format.FormatStyleFlags.ShowTime |
+                Android.Text.Format.FormatStyleFlags.ShowYear | Android.Text.Format.FormatStyleFlags.AbbrevMonth);
+            note = GetString(Resource.String.setting_adblock_fetched, new Java.Lang.String(when ?? ""));
+        }
+        else if (list.ListDate is { } header && DateTime.TryParseExact(header, "dd MMM yyyy HH:mm 'UTC'",
+                     System.Globalization.CultureInfo.InvariantCulture,
+                     System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var date))
+        {
+            var when = Android.Text.Format.DateUtils.FormatDateTime(this, new DateTimeOffset(date, TimeSpan.Zero).ToUnixTimeMilliseconds(),
+                Android.Text.Format.FormatStyleFlags.ShowDate | Android.Text.Format.FormatStyleFlags.ShowYear |
+                Android.Text.Format.FormatStyleFlags.AbbrevMonth);
+            note = GetString(Resource.String.setting_adblock_builtin, new Java.Lang.String(when ?? ""));
+        }
+        else
+        {
+            note = GetString(Resource.String.setting_adblock_builtin_undated);
+        }
+        adBlockList.Text = listMessage is null ? note : listMessage + "\n" + note;
     }
 
     void UpdateThemeButtons()
@@ -184,6 +239,13 @@ public partial class MainActivity
         // Off: a thumb in the text colour on a faint track, so it reads in light and dark.
         adBlockTitle.SetTextColor(foreground);
         adBlockSummary.SetTextColor(hint);
+        adBlockList.SetTextColor(hint);
+        var density = Resources!.DisplayMetrics!.Density;
+        var pill = new GradientDrawable();
+        pill.SetCornerRadius(20 * density);
+        pill.SetStroke((int)Math.Round(1.5 * density), accent);
+        adBlockUpdate.Background = new RippleDrawable(ColorStateList.ValueOf(Color.Argb(60, accent.R, accent.G, accent.B)), pill, null);
+        adBlockUpdate.SetTextColor(foreground);
         foreach (var toggle in new[] { lockSwitch, adBlockSwitch })
         {
             toggle.ThumbTintList = new ColorStateList(states, new int[] { accent, foreground });

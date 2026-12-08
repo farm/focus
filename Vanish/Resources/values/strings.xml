@@ -44,7 +44,14 @@
     <string name="setting_lock_summary">Ask for your fingerprint or screen lock when Vanish opens with tabs, or when you come back to it</string>
     <string name="setting_lock_no_screen_lock">Set up a screen lock on this phone to use this</string>
     <string name="setting_adblock">Block ads</string>
-    <string name="setting_adblock_summary">Stop pages loading ads and hide the space they leave, using the built-in EasyList. Applies to pages loaded from now on</string>
+    <string name="setting_adblock_summary">Stop pages loading ads and hide the space they leave, using EasyList. Applies to pages loaded from now on</string>
+    <string name="setting_adblock_update">Update</string>
+    <string name="setting_adblock_updating">Updating…</string>
+    <string name="setting_adblock_builtin">Built-in list from %1$s</string>
+    <string name="setting_adblock_builtin_undated">Built-in list</string>
+    <string name="setting_adblock_fetched">List fetched %1$s</string>
+    <string name="setting_adblock_up_to_date">Already up to date</string>
+    <string name="setting_adblock_update_failed">Couldn\'t update the list. Check the connection and try again</string>
     <string name="setting_theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>

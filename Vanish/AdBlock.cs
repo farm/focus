@@ -30,17 +30,20 @@ enum RequestType
 }
 
 /// <summary>
-/// Blocks ad requests with the EasyList bundled as an asset (Adblock Plus filter syntax, network
-/// rules only; element hiding rules are skipped). Pages themselves are never blocked, only what
+/// Blocks ad requests with EasyList: the copy bundled as an asset, or a newer one fetched from
+/// Settings (Adblock Plus filter syntax; element hiding in ElementHiding). Pages themselves are never blocked, only what
 /// they load. Called from WebView's network threads.
 /// </summary>
 static class AdBlocker
 {
     const string ListAsset = "easylist.txt";
+    const string ListUrl = "https://easylist.to/easylist/easylist.txt";
     const string Tag = "Vanish";
 
-    static Task<FilterEngine>? loading;
+    static volatile Task<FilterEngine>? loading;
     static Android.Content.Res.AssetManager? assets;
+    static string? downloadedPath;
+    static Task<UpdateResult>? updating;
 
     /// <summary>Mirrors the setting, readable from any thread.</summary>
     public static volatile bool Enabled;
@@ -49,6 +52,7 @@ static class AdBlocker
     public static void Init(Context context)
     {
         assets = context.Assets;
+        downloadedPath = System.IO.Path.Combine(context.FilesDir!.AbsolutePath, AppEnvironment.FilterListFileName);
         Enabled = AppSettings.AdBlockEnabled;
         if (Enabled)
             Preload();
@@ -70,21 +74,118 @@ static class AdBlocker
         if (loading is not null || assets is null)
             return;
         var source = assets;
+        var downloaded = downloadedPath;
         loading = Task.Run(() =>
         {
             var watch = Stopwatch.StartNew();
-            using var stream = source.Open(ListAsset);
-            using var reader = new StreamReader(stream);
-            var engine = FilterEngine.Parse(reader);
+            FilterEngine engine;
+            if (downloaded is not null && File.Exists(downloaded))
+            {
+                using var reader = new StreamReader(downloaded);
+                engine = FilterEngine.Parse(reader);
+            }
+            else
+            {
+                using var stream = source.Open(ListAsset);
+                using var reader = new StreamReader(stream);
+                engine = FilterEngine.Parse(reader);
+            }
             Android.Util.Log.Info(Tag, $"Ad blocking: {engine.Count} filters loaded in {watch.ElapsedMilliseconds} ms ({engine.Stats})");
             return engine;
         });
     }
 
+    /// <summary>What the Settings page shows about the list in use.</summary>
+    public readonly record struct ListInfo(bool Downloaded, DateTime? FetchedUtc, string? ListDate);
+
+    /// <summary>A downloaded list (and when it was fetched), else the built-in one and its date.</summary>
+    public static ListInfo CurrentList()
+    {
+        try
+        {
+            if (downloadedPath is not null && File.Exists(downloadedPath))
+                return new ListInfo(true, File.GetLastWriteTimeUtc(downloadedPath), null);
+            if (assets is not null)
+            {
+                using var reader = new StreamReader(assets.Open(ListAsset));
+                return new ListInfo(false, null, LastModified(reader));
+            }
+        }
+        catch (Exception ex)
+        {
+            Android.Util.Log.Warn(Tag, $"Could not read list info: {ex.Message}");
+        }
+        return new ListInfo(false, null, null);
+    }
+
+    /// <summary>The "! Last modified:" header of a list, from its first lines.</summary>
+    static string? LastModified(TextReader reader)
+    {
+        for (var i = 0; i < 30 && reader.ReadLine() is { } line; i++)
+        {
+            const string Header = "! Last modified:";
+            if (line.StartsWith(Header, StringComparison.OrdinalIgnoreCase))
+                return line[Header.Length..].Trim();
+        }
+        return null;
+    }
+
+    public enum UpdateResult { Updated, UpToDate, Failed }
+
+    /// <summary>
+    /// Fetches the latest EasyList, checks it parses into a real list, keeps it (files/, kept
+    /// across launches) and switches to it. Asks only for changes since the last fetch.
+    /// One at a time: a second call while one runs gets the same task.
+    /// </summary>
+    public static Task<UpdateResult> UpdateAsync() => updating is { IsCompleted: false } running ? running : updating = Task.Run(Update);
+
+    static async Task<UpdateResult> Update()
+    {
+        var path = downloadedPath;
+        if (path is null)
+            return UpdateResult.Failed;
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+            using var request = new HttpRequestMessage(HttpMethod.Get, ListUrl);
+            if (File.Exists(path))
+                request.Headers.IfModifiedSince = File.GetLastWriteTimeUtc(path);
+            using var response = await http.SendAsync(request).ConfigureAwait(false);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotModified)
+            {
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow); // checked just now
+                return UpdateResult.UpToDate;
+            }
+            response.EnsureSuccessStatusCode();
+            var text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+            // Only a list that looks like EasyList and yields plenty of rules replaces the current one.
+            if (!text.StartsWith("[Adblock Plus", StringComparison.Ordinal))
+                throw new InvalidDataException("not an Adblock Plus list");
+            var watch = Stopwatch.StartNew();
+            var engine = FilterEngine.Parse(new StringReader(text));
+            if (engine.Count < 10_000)
+                throw new InvalidDataException($"only {engine.Count} rules");
+
+            var tmp = path + ".tmp";
+            await File.WriteAllTextAsync(tmp, text).ConfigureAwait(false);
+            File.Move(tmp, path, overwrite: true);
+            if (loading is not null || Enabled)
+                loading = Task.FromResult(engine);
+            Android.Util.Log.Info(Tag, $"Ad blocking: list updated, {engine.Count} filters parsed in {watch.ElapsedMilliseconds} ms ({engine.Stats})");
+            return UpdateResult.Updated;
+        }
+        catch (Exception ex)
+        {
+            Android.Util.Log.Warn(Tag, $"List update failed: {ex.Message}");
+            return UpdateResult.Failed;
+        }
+    }
+
     /// <summary>An empty response for a blocked request, null to let it through.</summary>
     public static WebResourceResponse? Intercept(IWebResourceRequest? request, string? pageHost)
     {
-        if (!Enabled || request?.Url?.ToString() is not { } url || loading is null)
+        if (!Enabled || request?.Url?.ToString() is not { } url || loading is not { } task)
             return null;
         if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("ws", StringComparison.OrdinalIgnoreCase))
             return null;
@@ -94,7 +195,7 @@ static class AdBlocker
         {
             // The first page may ask before the list is parsed: wait for it (this is a
             // network thread, not the UI) rather than let its ads through.
-            engine = loading.Result;
+            engine = task.Result;
         }
         catch (Exception ex)
         {
@@ -129,10 +230,10 @@ static class AdBlocker
     /// </summary>
     public static void HideElements(WebView view, string? url)
     {
-        if (!Enabled || url is null || loading is not { IsCompletedSuccessfully: true } ||
+        if (!Enabled || url is null || loading is not { IsCompletedSuccessfully: true } task ||
             !url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || Android.Net.Uri.Parse(url)?.Host is not { Length: > 0 } host)
             return;
-        if (loading.Result.HidingFor(url, host) is not var (css, rules))
+        if (task.Result.HidingFor(url, host) is not var (css, rules))
             return;
 
         if (!ReferenceEquals(css, lastScriptCss))

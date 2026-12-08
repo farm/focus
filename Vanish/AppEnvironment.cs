@@ -4,7 +4,7 @@ namespace Vanish;
 
 /// <summary>
 /// Whether this run is a scripted test session, decided once at app start. Test sessions
-/// skip the app lock (no fingerprint needed) and keep their own kept-tabs and settings
+/// skip the app lock (no fingerprint needed) and keep their own kept-tabs, settings and filter list
 /// files, so tests start from a known state and never touch the user's real ones.
 ///
 /// Debug builds only, and only switchable over adb (run-as works only on debuggable builds):
@@ -20,6 +20,8 @@ static class AppEnvironment
     const string TestKeptTabsFile = "pinned_tabs.test.txt";
     const string SettingsFile = "settings.txt";
     const string TestSettingsFile = "settings.test.txt";
+    const string FilterListFile = "easylist.txt";
+    const string TestFilterListFile = "easylist.test.txt";
 
     public static bool IsTestSession { get; private set; }
 
@@ -39,7 +41,11 @@ static class AppEnvironment
     /// <summary>The settings file for this session (files/).</summary>
     public static string SettingsFileName => IsTestSession ? TestSettingsFile : SettingsFile;
 
-    /// <summary>Files in files/ that DataWiper leaves alone: both sessions' state, and the marker.</summary>
+    /// <summary>The downloaded ad block list for this session (files/), when there is one.</summary>
+    public static string FilterListFileName => IsTestSession ? TestFilterListFile : FilterListFile;
+
+    /// <summary>Files in files/ that DataWiper leaves alone: both sessions' state, downloaded lists, and the marker.</summary>
     public static bool IsKeptFile(string name) =>
-        name is KeptTabsFile or TestKeptTabsFile or SettingsFile or TestSettingsFile or TestSessionMarker;
+        name is KeptTabsFile or TestKeptTabsFile or SettingsFile or TestSettingsFile or FilterListFile or TestFilterListFile
+            or TestSessionMarker;
 }
