@@ -118,6 +118,66 @@ static class AdBlocker
         return new WebResourceResponse("text/plain", "utf-8", new MemoryStream(Array.Empty<byte>()));
     }
 
+    /// <summary>A name for our &lt;style&gt; element that pages can't predict.</summary>
+    static readonly string StyleId = "v" + Guid.NewGuid().ToString("N")[..12];
+    static string? lastScriptCss, lastScript;
+
+    /// <summary>
+    /// Adds the list's element hiding stylesheet to the page now showing in <paramref name="view"/>.
+    /// Called at several points of a page load (the document may not exist yet at the first);
+    /// once the style is in, later calls do nothing. UI thread; never waits for the list.
+    /// </summary>
+    public static void HideElements(WebView view, string? url)
+    {
+        if (!Enabled || url is null || loading is not { IsCompletedSuccessfully: true } ||
+            !url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || Android.Net.Uri.Parse(url)?.Host is not { Length: > 0 } host)
+            return;
+        if (loading.Result.HidingFor(url, host) is not var (css, rules))
+            return;
+
+        if (!ReferenceEquals(css, lastScriptCss))
+        {
+            lastScript =
+                "(function(){var d=document,p=d.head||d.documentElement;" +
+                $"if(!p||d.getElementById('{StyleId}'))return;" +
+                $"var s=d.createElement('style');s.id='{StyleId}';s.textContent='{JsEscape(css)}';p.appendChild(s);}})()";
+            lastScriptCss = css;
+        }
+        view.EvaluateJavascript(lastScript!, null);
+#if DEBUG
+        // Every rule should survive parsing; fewer means a group had a selector WebView rejects.
+        // Then how many elements the rules hide right now.
+        var check = $"(function(){{var s=document.getElementById('{StyleId}');if(!s||!s.sheet)return'none';var r=s.sheet.cssRules,n=0;" +
+            "for(var i=0;i<r.length;i++)n+=document.querySelectorAll(r[i].selectorText).length;return r.length+' parsed, '+n+' elements hidden'})()";
+        view.EvaluateJavascript(check, new JsResult(result =>
+            Android.Util.Log.Debug(Tag, $"Hiding on {host}: {rules} rules ({css.Length} chars): {result}")));
+#endif
+    }
+
+    static string JsEscape(string s)
+    {
+        var sb = new System.Text.StringBuilder(s.Length + 64);
+        foreach (var c in s)
+        {
+            switch (c)
+            {
+                case '\\': sb.Append("\\\\"); break;
+                case '\'': sb.Append("\\'"); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case (char)0x2028: sb.Append("\\u2028"); break;
+                case (char)0x2029: sb.Append("\\u2029"); break;
+                default: sb.Append(c); break;
+            }
+        }
+        return sb.ToString();
+    }
+
+    sealed class JsResult(Action<string?> action) : Java.Lang.Object, IValueCallback
+    {
+        public void OnReceiveValue(Java.Lang.Object? value) => action(value?.ToString());
+    }
+
     /// <summary>
     /// WebView doesn't say what a request is for. Sec-Fetch-Dest does, when present; otherwise
     /// guess from the Accept header and the file extension, and when that fails too, allow every
@@ -182,6 +242,14 @@ static class AdBlocker
     }
 }
 
+[Flags]
+enum HidingException
+{
+    Generic = 1,
+    Specific = 2,
+    All = Generic | Specific,
+}
+
 /// <summary>One network filter rule.</summary>
 sealed class Filter
 {
@@ -189,6 +257,9 @@ sealed class Filter
     public string Pattern = "";
     public Regex? Regex;
     public bool Exception, Important, MatchCase, HostAnchor, StartAnchor, EndAnchor;
+    /// <summary>For @@...$generichide / $specifichide / $elemhide: which element hiding the page
+    /// opts out of. Such a rule says nothing about requests.</summary>
+    public HidingException HideException;
     public RequestType Types = RequestType.AnyRequest;
     public bool? ThirdParty;
     public string[]? Domains, NotDomains;
@@ -222,6 +293,8 @@ sealed class Filter
                 return null;
             rule = rule[..dollar];
         }
+        if (f.HideException != 0 && !f.Exception)
+            return null; // only meaningful as an exception
         if ((f.Types & RequestType.AnyRequest) == 0)
             return null; // popup / document only: nothing we filter
 
@@ -312,6 +385,15 @@ sealed class Filter
                     break;
                 case "match-case":
                     MatchCase = true;
+                    break;
+                case "generichide" or "ghide":
+                    HideException |= HidingException.Generic;
+                    break;
+                case "specifichide" or "shide":
+                    HideException |= HidingException.Specific;
+                    break;
+                case "elemhide" or "ehide":
+                    HideException |= HidingException.All;
                     break;
                 case "important":
                     Important = true;
@@ -560,8 +642,36 @@ sealed class FilterEngine
 
     public int Count { get; private set; }
 
+    public readonly ElementHiding Hiding = new();
+    readonly List<Filter> hideExceptions = new();
+    string? lastHidingKey;
+    (string Css, int Rules)? lastHiding;
+
+    /// <summary>The element hiding stylesheet for a page (UI thread only), honouring the list's
+    /// $generichide / $specifichide / $elemhide exceptions for it.</summary>
+    public (string Css, int Rules)? HidingFor(string pageUrl, string host)
+    {
+        var page = new FilterRequest(pageUrl, host, RequestType.AnyRequest);
+        HidingException off = 0;
+        foreach (var f in hideExceptions)
+        {
+            if ((off & f.HideException) != f.HideException && f.Matches(page))
+                off |= f.HideException;
+        }
+        if (off == HidingException.All)
+            return null;
+
+        var key = host + "|" + (int)off;
+        if (key != lastHidingKey)
+        {
+            lastHiding = Hiding.Css(host, genericHide: off.HasFlag(HidingException.Generic), specificHide: off.HasFlag(HidingException.Specific));
+            lastHidingKey = key;
+        }
+        return lastHiding;
+    }
+
     public string Stats =>
-        $"{blockedHosts.Count + blockedThirdPartyHosts.Count} hosts, {blocks.Count} block tokens, " +
+        $"{Hiding.Count} hiding, {hideExceptions.Count} hiding exceptions, {blockedHosts.Count + blockedThirdPartyHosts.Count} hosts,{blocks.Count} block tokens, " +
         $"{untokenizedBlocks.Count} unindexed blocks, {exceptions.Count} exception tokens, {untokenizedExceptions.Count} unindexed exceptions";
 
     static readonly Regex PlainHost = new(@"^[a-z0-9.-]+\^$", RegexOptions.CultureInvariant);
@@ -571,6 +681,8 @@ sealed class FilterEngine
         var engine = new FilterEngine();
         while (reader.ReadLine() is { } line)
         {
+            if (line.Length == 0 || line[0] is '!' or '[' || engine.Hiding.TryAdd(line))
+                continue;
             if (Filter.Parse(line) is { } filter)
                 engine.Add(filter);
         }
@@ -580,6 +692,11 @@ sealed class FilterEngine
     void Add(Filter f)
     {
         Count++;
+        if (f.HideException != 0)
+        {
+            hideExceptions.Add(f);
+            return;
+        }
         if (!f.Exception && !f.Important && f.HostAnchor && !f.EndAnchor && f.Regex is null &&
             f.Types == RequestType.AnyRequest && f.Domains is null && f.NotDomains is null && PlainHost.IsMatch(f.Pattern))
         {

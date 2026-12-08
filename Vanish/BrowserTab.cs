@@ -236,10 +236,20 @@ sealed class TabWebViewClient : WebViewClient
             tab.Favicon = favicon;
         tab.SetUrl(url);
         host.OnTabChanged(tab);
+        if (view is not null)
+            AdBlocker.HideElements(view, url); // as early as possible; often too early, hence the two below
+    }
+
+    public override void OnPageCommitVisible(WebView? view, string? url)
+    {
+        if (view is not null)
+            AdBlocker.HideElements(view, url); // the new document exists, before it is first drawn
     }
 
     public override void OnPageFinished(WebView? view, string? url)
     {
+        if (view is not null)
+            AdBlocker.HideElements(view, url);
         tab.SetUrl(url);
         tab.HistoryChanged(); // title and scroll state settle here
         host.OnTabChanged(tab);
