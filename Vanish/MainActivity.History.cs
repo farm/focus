@@ -86,6 +86,8 @@ public partial class MainActivity
             tab?.View.CanGoForward() == true, () => Run(() => tab!.View.GoForward())));
         sheet.AddView(MenuRow(Resource.Drawable.ic_history, null, GetString(Resource.String.history), true,
             () => Run(ShowHistory)));
+        sheet.AddView(MenuRow(Resource.Drawable.ic_settings, null, GetString(Resource.String.settings), true,
+            () => Run(ShowSettings)));
 
         // Sit directly on top of the bottom bar, across the whole window.
         var at = new int[2];

@@ -1,0 +1,45 @@
+using Android.Content;
+
+namespace Vanish;
+
+/// <summary>
+/// Whether this run is a scripted test session, decided once at app start. Test sessions
+/// skip the app lock (no fingerprint needed) and keep their own kept-tabs and settings
+/// files, so tests start from a known state and never touch the user's real ones.
+///
+/// Debug builds only, and only switchable over adb (run-as works only on debuggable builds):
+///   adb shell run-as app.vanish.browser touch files/test_session    (test session)
+///   adb shell run-as app.vanish.browser rm files/test_session       (normal use)
+/// then restart the app. Release builds always run as normal use.
+/// </summary>
+static class AppEnvironment
+{
+    public const string TestSessionMarker = "test_session";
+
+    const string KeptTabsFile = "pinned_tabs.txt";
+    const string TestKeptTabsFile = "pinned_tabs.test.txt";
+    const string SettingsFile = "settings.txt";
+    const string TestSettingsFile = "settings.test.txt";
+
+    public static bool IsTestSession { get; private set; }
+
+    /// <summary>Call once, before anything reads kept tabs or settings.</summary>
+    public static void Init(Context context)
+    {
+#if DEBUG
+        IsTestSession = File.Exists(System.IO.Path.Combine(context.FilesDir!.AbsolutePath, TestSessionMarker));
+        if (IsTestSession)
+            Android.Util.Log.Info("Vanish", "Test session: no app lock, test kept-tabs and settings files");
+#endif
+    }
+
+    /// <summary>The kept-tab list for this session (files/).</summary>
+    public static string KeptTabsFileName => IsTestSession ? TestKeptTabsFile : KeptTabsFile;
+
+    /// <summary>The settings file for this session (files/).</summary>
+    public static string SettingsFileName => IsTestSession ? TestSettingsFile : SettingsFile;
+
+    /// <summary>Files in files/ that DataWiper leaves alone: both sessions' state, and the marker.</summary>
+    public static bool IsKeptFile(string name) =>
+        name is KeptTabsFile or TestKeptTabsFile or SettingsFile or TestSettingsFile or TestSessionMarker;
+}

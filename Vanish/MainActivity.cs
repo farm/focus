@@ -71,6 +71,7 @@ public partial class MainActivity : Activity, ITabHost
         SetUpTabScreen();
         SetUpUndo();
         SetUpHistory();
+        SetUpSettings();
         SetUpLock();
 
         tabButton.Click += (_, _) => ShowTabScreen();
@@ -234,6 +235,7 @@ public partial class MainActivity : Activity, ITabHost
         ApplyTabScreenColors();
         ApplyUndoColors();
         ApplyHistoryColors();
+        ApplySettingsColors();
         ApplyLockColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
@@ -604,6 +606,11 @@ public partial class MainActivity : Activity, ITabHost
         if (fullscreenView is not null)
         {
             HideFullscreen();
+            return;
+        }
+        if (SettingsVisible)
+        {
+            HideSettings();
             return;
         }
         if (HistoryVisible)

@@ -39,8 +39,8 @@ public partial class MainActivity
     /// <summary>Covers the app at once; the prompt follows when the app is in front.</summary>
     void Lock()
     {
-        if (!HasTabsToHide || !IsDeviceSecure() || AppLock.DisabledForDebugging(this))
-            return; // nothing to hide, no fingerprint/PIN to check against, or a test run
+        if (!AppSettings.LockEnabled || !HasTabsToHide || !IsDeviceSecure() || AppEnvironment.IsTestSession)
+            return; // turned off, nothing to hide, no fingerprint/PIN to check against, or a test run
         locked = true;
         // Each time the app comes back, ask once more, unless the app was only hidden by
         // the PIN screen it opened itself (asking again after a cancel there would loop).
@@ -210,23 +210,4 @@ public partial class MainActivity
         public DialogClick(Action action) => this.action = action;
         public void OnClick(IDialogInterface? dialog, int which) => action();
     }
-}
-
-/// <summary>
-/// The developer switch for the app lock, so scripted test runs don't need a fingerprint.
-/// Debug builds only, and only settable over adb (run-as works only on debuggable builds):
-///   adb shell run-as app.vanish.browser touch files/no_lock    (lock off)
-///   adb shell run-as app.vanish.browser rm files/no_lock       (lock on)
-/// Release builds ignore the file.
-/// </summary>
-static class AppLock
-{
-    public const string DebugSwitchFile = "no_lock";
-
-#if DEBUG
-    public static bool DisabledForDebugging(Context context) =>
-        File.Exists(System.IO.Path.Combine(context.FilesDir!.AbsolutePath, DebugSwitchFile));
-#else
-    public static bool DisabledForDebugging(Context context) => false;
-#endif
 }

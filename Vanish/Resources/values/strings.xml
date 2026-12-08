@@ -39,4 +39,8 @@
     <string name="unlock_title">Unlock Vanish</string>
     <string name="cancel">Cancel</string>
     <string name="history_empty">Nothing here yet</string>
+    <string name="settings">Settings</string>
+    <string name="setting_lock">Lock with fingerprint</string>
+    <string name="setting_lock_summary">Ask for your fingerprint or screen lock when Vanish opens with tabs, or when you come back to it</string>
+    <string name="setting_lock_no_screen_lock">Set up a screen lock on this phone to use this</string>
 </resources>

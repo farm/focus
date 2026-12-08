@@ -1,0 +1,63 @@
+using Android.Content;
+
+namespace Vanish;
+
+/// <summary>
+/// The user's settings, one "key=value" per line (file name: AppEnvironment). Like the kept-tab
+/// list, DataWiper leaves this file alone: it holds preferences, not browsing data.
+/// </summary>
+static class AppSettings
+{
+    const string LockKey = "lock";
+
+    static Dictionary<string, string>? values;
+    static string? path;
+
+    /// <summary>Ask for a fingerprint (or the device PIN) before showing tabs. On by default.</summary>
+    public static bool LockEnabled
+    {
+        get => Get(LockKey) != "off";
+        set => Set(LockKey, value ? "on" : "off");
+    }
+
+    public static void Load(Context context)
+    {
+        path = System.IO.Path.Combine(context.FilesDir!.AbsolutePath, AppEnvironment.SettingsFileName);
+        values = new Dictionary<string, string>();
+        try
+        {
+            if (File.Exists(path))
+            {
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    var eq = line.IndexOf('=');
+                    if (eq > 0)
+                        values[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Android.Util.Log.Warn("Vanish", $"Could not read settings: {ex.Message}");
+        }
+    }
+
+    static string? Get(string key) => values?.GetValueOrDefault(key);
+
+    static void Set(string key, string value)
+    {
+        if (values is null || path is null || Get(key) == value)
+            return;
+        values[key] = value;
+        try
+        {
+            var tmp = path + ".tmp";
+            File.WriteAllLines(tmp, values.Select(p => p.Key + "=" + p.Value));
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Android.Util.Log.Warn("Vanish", $"Could not save settings: {ex.Message}");
+        }
+    }
+}

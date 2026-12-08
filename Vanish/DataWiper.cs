@@ -33,12 +33,10 @@ static class DataWiper
             {
                 foreach (var f in Directory.EnumerateFileSystemEntries(entry))
                 {
-                    // .__override__ holds Debug fast-deployment assemblies; the pinned-tab
-                    // list is the one piece of state the user asked to keep; the lock switch
-                    // is a developer setting (see AppLock.DisabledForDebugging).
+                    // .__override__ holds Debug fast-deployment assemblies; kept tabs and
+                    // settings are the state the user asked to keep (see AppEnvironment).
                     var fileName = Path.GetFileName(f);
-                    if (!fileName.StartsWith(".__override__", StringComparison.Ordinal) && fileName != PinnedTabs.FileName &&
-                        fileName != AppLock.DebugSwitchFile)
+                    if (!fileName.StartsWith(".__override__", StringComparison.Ordinal) && !AppEnvironment.IsKeptFile(fileName))
                         TryDelete(f);
                 }
                 continue;

@@ -20,11 +20,10 @@ sealed record KeptEntry(string Url, string Title, string? History, IReadOnlyDict
 /// </summary>
 static class PinnedTabs
 {
-    public const string FileName = "pinned_tabs.txt";
 
     static string? lastSaved;
 
-    static string FilePath(Context context) => Path.Combine(context.FilesDir!.AbsolutePath, FileName);
+    static string FilePath(Context context) => Path.Combine(context.FilesDir!.AbsolutePath, AppEnvironment.KeptTabsFileName);
 
     public static List<KeptEntry> Load(Context context)
     {
