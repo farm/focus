@@ -72,6 +72,7 @@ public partial class MainActivity : Activity, ITabHost
         SetUpUndo();
         SetUpHistory();
         SetUpSettings();
+        SetUpAbout();
         SetUpRefresh();
         SetUpDim();
         SetUpLock();
@@ -242,6 +243,7 @@ public partial class MainActivity : Activity, ITabHost
         ApplyUndoColors();
         ApplyHistoryColors();
         ApplySettingsColors();
+        ApplyAboutColors();
         ApplyRefreshColors();
         ApplyLockColors();
         progress.ProgressTintList = ColorStateList.ValueOf(new Color(accent));
@@ -614,6 +616,11 @@ public partial class MainActivity : Activity, ITabHost
         if (fullscreenView is not null)
         {
             HideFullscreen();
+            return;
+        }
+        if (AboutVisible)
+        {
+            HideAbout();
             return;
         }
         if (SettingsVisible)

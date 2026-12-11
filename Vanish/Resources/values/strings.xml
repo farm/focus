@@ -24,22 +24,22 @@
     <string name="copied">Copied</string>
     <string name="link_copied">Link copied</string>
     <string name="opened_in_new_tab">Opened in new tab</string>
-    <string name="pin_tab">Keep tab after closing</string>
-    <string name="unpin_tab">Stop keeping tab</string>
+    <string name="pin_tab">Pin tab</string>
+    <string name="unpin_tab">Unpin tab</string>
     <string name="tab_pinned">Tab will reopen next time</string>
     <string name="tab_unpinned">Tab will close with the app</string>
     <string name="tab_closed">Closed %1$s</string>
     <string name="tabs_menu">All tabs</string>
     <string name="close_all_tabs">Close all tabs</string>
     <string name="close_other_tabs">Close other tabs</string>
-    <string name="keep_all_tabs">Keep all tabs</string>
-    <string name="unkeep_all_tabs">Stop keeping all tabs</string>
+    <string name="pin_all_tabs">Pin all tabs</string>
+    <string name="unpin_all_tabs">Unpin all tabs</string>
     <string name="close_all_tabs_confirm">Close all %1$d tabs?</string>
     <string name="close_other_tabs_confirm">Close the %1$d other tabs?</string>
-    <string name="close_confirm_kept">Kept tabs among them won\'t reopen next time.</string>
+    <string name="close_confirm_pinned">Pinned tabs among them won\'t reopen next time.</string>
     <string name="close">Close</string>
-    <string name="tabs_kept">All tabs will reopen next time</string>
-    <string name="tabs_unkept">All tabs will close with the app</string>
+    <string name="tabs_pinned">All tabs will reopen next time</string>
+    <string name="tabs_unpinned">All tabs will close with the app</string>
     <string name="undo">Undo</string>
     <string name="more_options">More options</string>
     <string name="back">Back</string>
@@ -81,4 +81,41 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+
+    <!-- About: the row at the bottom of Settings, and the page it opens (MainActivity.About.cs).
+         The description mirrors the Google Play listing (store/listing.md) and the privacy
+         section the published policy (store/privacy-policy.md): change them together. -->
+    <string name="settings_section_about">About</string>
+    <string name="setting_about">About Vanish</string>
+    <string name="setting_about_summary">Version %1$s · privacy policy, source code and licenses</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_tagline">Open. Browse. Clear. Repeat.</string>
+    <string name="about_description">Vanish is a private browser with no memory. Every time you close it, it wipes your cookies, cache, site data, logins and history, unless you say otherwise.\n\nFound something you want to come back to? Pin it, and the tab will be there the next time you open the app, history included.</string>
+    <string name="about_features">• Built-in blockers you can switch on or off: ads (EasyList), trackers (EasyPrivacy) and cookie banners (the EasyList Cookie List)\n• A fingerprint or screen lock for your open tabs\n• No account, no login, no ads and no analytics</string>
+
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_privacy_collect">Vanish collects nothing. It has no account, no analytics, no crash reporting and no ads, and it never sends information about you or how you use it to its developer or anyone else.</string>
+    <string name="about_privacy_phone">While you browse, websites store cookies, cache and other data on your phone, as in any browser. Vanish deletes all of it when you close the app, or the next time it starts if Android closed it first.\n\nVanish keeps only these, on your phone and nowhere else: tabs you pin (each one\'s address, page title, back/forward history and site icons), your settings, and the filter lists with how many items each has blocked. Uninstalling Vanish removes them, and Android backup is off for Vanish, so none of it is copied to your Google account or another device.</string>
+    <string name="about_privacy_others">Websites you visit receive your requests, as with any browser. Text you type in the address bar that isn\'t a web address is searched with Google. When you tap Update in Settings, Vanish downloads that filter list from its publisher (easylist.to or fanboy.co.nz) and sends nothing about you with it.\n\nThe lock uses Android\'s own fingerprint or screen lock check: Vanish never sees your fingerprint or PIN. Vanish asks only for internet access and the fingerprint permission, never for location, camera, microphone, contacts or files.</string>
+    <string name="about_privacy_link">Read the full privacy policy</string>
+
+    <string name="about_source">Source code</string>
+    <string name="about_source_text">Vanish is open source. Read the code, report a problem or suggest a change on GitHub.</string>
+    <string name="about_source_link">github.com/farm/focus</string>
+    <string name="about_issues_link">Report a problem</string>
+
+    <string name="about_license">License</string>
+    <string name="about_license_text">Vanish\'s own code is free software under the WTFPL, version 2: you may copy, change and share it however you like.</string>
+    <string name="about_license_link">Read the license</string>
+
+    <string name="about_components">Open source components</string>
+    <string name="about_component_license">%1$s · %2$s</string>
+    <string name="about_component_dotnet">.NET and .NET for Android</string>
+    <string name="about_component_dotnet_what">The runtime and libraries Vanish is built on, by the .NET Foundation and Microsoft</string>
+    <string name="about_component_easylist">EasyList, EasyPrivacy and the EasyList Cookie List</string>
+    <string name="about_component_easylist_what">The ad, tracker and cookie banner filters, by the EasyList authors (cookie list by Fanboy)</string>
+    <string name="about_component_ghost">Ghost icon</string>
+    <string name="about_component_ghost_what">The app icon and splash screen, by diavd from the Noun Project</string>
+    <string name="about_component_webview">Android System WebView</string>
+    <string name="about_component_webview_what">Shows the web pages. It\'s part of your phone, based on Chromium, and updated through Google Play</string>
 </resources>
