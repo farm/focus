@@ -3,6 +3,9 @@ using Android.Content.Res;
 using Android.Graphics.Drawables;
 using Android.Graphics;
 using Android.Views;
+using Android.Text;
+using Android.Text.Method;
+using Android.Text.Style;
 using Android.Widget;
 
 namespace Vanish;
@@ -171,6 +174,8 @@ public partial class MainActivity
             Note = FindViewById<TextView>(noteId)!,
             Update = FindViewById<TextView>(updateId)!,
         };
+        setting.Note.MovementMethod = LinkMovementMethod.Instance; // for the reset link
+        setting.Note.SetHighlightColor(Color.Transparent);
         // The whole row toggles; the switch itself only shows the state.
         FindViewById(rowId)!.Click += (_, _) =>
         {
@@ -233,7 +238,32 @@ public partial class MainActivity
         var hits = setting.List.Hits;
         note += "\n" + Resources!.GetQuantityString(Resource.Plurals.setting_list_hits, (int)Math.Min(hits, int.MaxValue),
             new Java.Lang.String(hits.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)));
-        setting.Note.Text = setting.Message is null ? note : setting.Message + "\n" + note;
+        var text = new SpannableStringBuilder(setting.Message is null ? note : setting.Message + "\n" + note);
+        if (hits > 0)
+        {
+            // An inline "reset" link after the count.
+            text.Append(" · ");
+            var start = text.Length();
+            text.Append(GetString(Resource.String.setting_list_hits_reset));
+            text.SetSpan(new LinkSpan(new Color(GetColor(Resource.Color.accent)), () =>
+            {
+                setting.List.ResetHits();
+                UpdateListNote(setting);
+            }), start, text.Length(), SpanTypes.ExclusiveExclusive);
+        }
+        setting.Note.SetText(text, TextView.BufferType.Spannable);
+    }
+
+    /// <summary>A tappable run of text in a TextView, in the accent colour and underlined.</summary>
+    sealed class LinkSpan(Color color, Action onClick) : ClickableSpan
+    {
+        public override void OnClick(View widget) => onClick();
+
+        public override void UpdateDrawState(TextPaint ds)
+        {
+            ds.Color = color;
+            ds.UnderlineText = true;
+        }
     }
 
     void UpdateThemeButtons()

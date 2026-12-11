@@ -384,6 +384,13 @@ sealed class FilterList
 
     public void Hit(int count = 1) => Interlocked.Add(ref hits, count);
 
+    /// <summary>Starts the count again from zero, and saves that. UI thread.</summary>
+    public void ResetHits()
+    {
+        Interlocked.Exchange(ref hits, 0);
+        SaveHits();
+    }
+
     /// <summary>Writes the count to settings if it changed. UI thread.</summary>
     public void SaveHits()
     {
