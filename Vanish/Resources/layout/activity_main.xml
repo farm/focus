@@ -426,7 +426,7 @@
     </LinearLayout>
 
     <!-- Covers everything while the app is locked; see MainActivity.Lock.cs. -->
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/lock_screen"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -434,32 +434,40 @@
         android:elevation="16dp"
         android:focusable="true"
         android:focusableInTouchMode="true"
-        android:gravity="center"
-        android:orientation="vertical"
         android:padding="32dp"
         android:visibility="gone">
 
-        <ImageView
-            android:id="@+id/lock_logo"
-            android:layout_width="160dp"
-            android:layout_height="160dp"
-            android:importantForAccessibility="no"
-            android:src="@mipmap/appicon_foreground" />
-
-        <TextView
-            android:id="@+id/lock_text"
+        <LinearLayout
+            android:id="@+id/lock_message"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_gravity="center"
             android:gravity="center"
-            android:text="@string/lock_text"
-            android:textSize="16sp" />
+            android:orientation="vertical">
 
+            <ImageView
+                android:id="@+id/lock_logo"
+                android:layout_width="160dp"
+                android:layout_height="160dp"
+                android:importantForAccessibility="no"
+                android:src="@mipmap/appicon_foreground" />
+
+            <TextView
+                android:id="@+id/lock_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="@string/lock_text"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <!-- Moved down to the in-display fingerprint sensor at layout: see PlaceLockButton. -->
         <TextView
             android:id="@+id/lock_button"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
-            android:layout_marginTop="24dp"
+            android:layout_gravity="top|center_horizontal"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
@@ -469,5 +477,5 @@
             android:text="@string/unlock"
             android:textSize="16sp"
             android:textStyle="bold" />
-    </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

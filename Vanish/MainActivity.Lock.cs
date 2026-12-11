@@ -34,6 +34,35 @@ public partial class MainActivity
         lockText = FindViewById<TextView>(Resource.Id.lock_text)!;
         lockButton = FindViewById<TextView>(Resource.Id.lock_button)!;
         lockButton.Click += (_, _) => Authenticate();
+        lockScreen.LayoutChange += (_, _) => PlaceLockButton();
+        FindViewById(Resource.Id.lock_message)!.LayoutChange += (_, _) => PlaceLockButton(); // e.g. an error text
+    }
+
+    // Where an in-display fingerprint sensor sits: its centre, up from the screen's bottom edge
+    // (measured from the system's own sensor bounds: 230 px of 2400 at 420 dpi, density 375).
+    const int SensorFromBottomDp = 98;
+
+    /// <summary>
+    /// Puts the Unlock button where the finger goes for the fingerprint prompt, so the same
+    /// touch that reopens the prompt is already on the sensor. Measured in screen coordinates,
+    /// as the cover's own bottom moves with the navigation bar (and fullscreen video).
+    /// </summary>
+    void PlaceLockButton()
+    {
+        var message = FindViewById(Resource.Id.lock_message)!;
+        float density = Resources!.DisplayMetrics!.Density;
+        int Dp(float v) => (int)(v * density);
+        if (lockButton.Height == 0)
+            return;
+        var at = new int[2];
+        lockScreen.GetLocationOnScreen(at);
+        int screenBottom = lockScreen.RootView!.Height; // edge to edge: the window is the screen
+        int centre = screenBottom - Dp(SensorFromBottomDp) - at[1]; // in the cover's coordinates
+        int top = centre - lockButton.Height / 2;
+        // Never over the message, nor off the cover (landscape, small windows).
+        top = Math.Max(top, message.Bottom + Dp(24));
+        top = Math.Min(top, lockScreen.Height - lockButton.Height);
+        lockButton.TranslationY = top - lockButton.Top;
     }
 
     /// <summary>Covers the app at once; the prompt follows when the app is in front.</summary>
