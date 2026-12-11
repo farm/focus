@@ -153,6 +153,7 @@ static class AdBlocker
     static RequestType TypeOf(IWebResourceRequest request, string url)
     {
         string? dest = null, accept = null;
+        var ping = false;
         if (request.RequestHeaders is { } headers)
         {
             foreach (var (key, value) in headers)
@@ -161,6 +162,8 @@ static class AdBlocker
                     dest = value;
                 else if (key.Equals("Accept", StringComparison.OrdinalIgnoreCase))
                     accept = value;
+                else if (key.Equals("Ping-From", StringComparison.OrdinalIgnoreCase) || key.Equals("Ping-To", StringComparison.OrdinalIgnoreCase))
+                    ping = true;
             }
         }
 
@@ -176,7 +179,10 @@ static class AdBlocker
             case "font": return RequestType.Font;
             case "audio": case "video": case "track": return RequestType.Media;
             case "object": case "embed": return RequestType.Object;
-            case "empty": return RequestType.Xhr | RequestType.Ping | RequestType.Other;
+            // fetch(), XMLHttpRequest and pings all say "empty", and only a hyperlink ping says it
+            // is one (Ping-From / Ping-To). Taking every fetch for a possible ping let $ping rules
+            // block ordinary requests, such as the AWS WAF check IMDb needs before it shows anything.
+            case "empty": return ping ? RequestType.Ping : RequestType.Xhr | RequestType.Other;
         }
 
         if (accept is not null)
@@ -199,7 +205,7 @@ static class AdBlocker
             "png" or "jpg" or "jpeg" or "gif" or "webp" or "avif" or "svg" or "ico" or "bmp" => RequestType.Image,
             "woff" or "woff2" or "ttf" or "otf" or "eot" => RequestType.Font,
             "mp4" or "webm" or "m3u8" or "mp3" or "m4a" or "ogg" or "ts" or "vtt" => RequestType.Media,
-            _ => RequestType.Script | RequestType.Xhr | RequestType.Ping | RequestType.Media | RequestType.Font | RequestType.Other,
+            _ => (ping ? RequestType.Ping : 0) | RequestType.Script | RequestType.Xhr | RequestType.Media | RequestType.Font | RequestType.Other,
         };
     }
 
