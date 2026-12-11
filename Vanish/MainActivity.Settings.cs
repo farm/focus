@@ -12,6 +12,7 @@ public partial class MainActivity
 {
     View settingsScreen = null!;
     TextView settingsTitle = null!;
+    TextView[] settingsHeaders = null!;
     TextView lockTitle = null!;
     TextView lockSummary = null!;
     Switch lockSwitch = null!;
@@ -30,6 +31,8 @@ public partial class MainActivity
         AppSettings.Load(this);
         settingsScreen = FindViewById(Resource.Id.settings_screen)!;
         settingsTitle = FindViewById<TextView>(Resource.Id.settings_title)!;
+        settingsHeaders = new[] { Resource.Id.settings_header_appearance, Resource.Id.settings_header_startup, Resource.Id.settings_header_privacy }
+            .Select(id => FindViewById<TextView>(id)!).ToArray();
         lockTitle = FindViewById<TextView>(Resource.Id.setting_lock_title)!;
         lockSummary = FindViewById<TextView>(Resource.Id.setting_lock_summary)!;
         lockSwitch = FindViewById<Switch>(Resource.Id.setting_lock_switch)!;
@@ -117,6 +120,7 @@ public partial class MainActivity
     {
         HideKeyboard();
         UpdateSettings();
+        FindViewById(Resource.Id.settings_scroll)!.ScrollTo(0, 0);
         settingsScreen.Alpha = 0f;
         settingsScreen.Visibility = ViewStates.Visible;
         settingsScreen.Animate()!.Alpha(1f).SetDuration(120).Start();
@@ -266,6 +270,8 @@ public partial class MainActivity
         var accent = new Color(GetColor(Resource.Color.accent));
         settingsScreen.SetBackgroundColor(chrome);
         settingsTitle.SetTextColor(hint);
+        foreach (var header in settingsHeaders)
+            header.SetTextColor(accent);
         lockTitle.SetTextColor(foreground);
         lockSummary.SetTextColor(hint);
         themeTitle.SetTextColor(foreground);
