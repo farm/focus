@@ -6,12 +6,35 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationId>app.vanish.browser</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <!--
       Enables trim analyzers and full trimming during Release mode.
       To learn more, see: https://learn.microsoft.com/dotnet/core/deploying/trimming/trimming-options#trimming-granularity
     -->
     <TrimMode>full</TrimMode>
+  </PropertyGroup>
+
+  <!--
+    Versions come from one UTC timestamp, VanishBuildTime ("yyyy-MM-dd HH:mm"):
+    Release builds use the time of the build; Debug builds a fixed 2026-01-01 00:01.
+    To build a given version: dotnet publish -p:VanishBuildTime="2026-12-11 22:00"
+
+    versionCode = minutes since 2026-01-01. Google Play needs every upload's versionCode
+    higher than the last one. A clock can't go backwards the way a commit count can after
+    a squash, it needs no file in git to bump, and it stays far below Play's limit
+    (2,100,000,000) for millennia.
+
+    The version (Android's versionName, and the assembly and file versions) is
+    year.month.day.minute-of-day, e.g. 2026.12.11.1338: the same minute as the
+    versionCode, always increasing, and each part fits the 65535 limit of assembly versions.
+  -->
+  <PropertyGroup>
+    <VanishBuildTime Condition="'$(VanishBuildTime)' == '' and '$(Configuration)' == 'Release'">$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm'))</VanishBuildTime>
+    <VanishBuildTime Condition="'$(VanishBuildTime)' == ''">2026-01-01 00:01</VanishBuildTime>
+    <ApplicationVersion>$([System.Math]::Floor($([System.DateTime]::Parse('$(VanishBuildTime)').Subtract($([System.DateTime]::Parse('2026-01-01'))).TotalMinutes)))</ApplicationVersion>
+    <_VanishMinute>$([System.Math]::Floor($([System.DateTime]::Parse('$(VanishBuildTime)').TimeOfDay.TotalMinutes)))</_VanishMinute>
+    <ApplicationDisplayVersion>$([System.DateTime]::Parse('$(VanishBuildTime)').ToString('yyyy.M.d')).$(_VanishMinute)</ApplicationDisplayVersion>
+    <Version>$(ApplicationDisplayVersion)</Version>
+    <AssemblyVersion>$(ApplicationDisplayVersion)</AssemblyVersion>
+    <FileVersion>$(ApplicationDisplayVersion)</FileVersion>
   </PropertyGroup>
 </Project>
