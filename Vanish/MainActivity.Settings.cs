@@ -15,13 +15,7 @@ public partial class MainActivity
     TextView lockTitle = null!;
     TextView lockSummary = null!;
     Switch lockSwitch = null!;
-    TextView adBlockTitle = null!;
-    TextView adBlockSummary = null!;
-    Switch adBlockSwitch = null!;
-    TextView adBlockList = null!;
-    TextView adBlockUpdate = null!;
-    bool listUpdating;
-    string? listMessage; // the outcome of the last update, shown above the list's date
+    ListSetting[] listSettings = null!; // EasyList, then EasyPrivacy
     TextView themeTitle = null!;
     View themeChoices = null!;
     (AppTheme Theme, TextView View)[] themeButtons = null!;
@@ -47,34 +41,15 @@ public partial class MainActivity
             UpdateSettings();
         };
 
-        AdBlocker.Init(this); // starts parsing the list in the background, ahead of the first page
-        adBlockTitle = FindViewById<TextView>(Resource.Id.setting_adblock_title)!;
-        adBlockSummary = FindViewById<TextView>(Resource.Id.setting_adblock_summary)!;
-        adBlockSwitch = FindViewById<Switch>(Resource.Id.setting_adblock_switch)!;
-        FindViewById(Resource.Id.setting_adblock)!.Click += (_, _) =>
+        AdBlocker.Init(this); // starts parsing the lists in the background, ahead of the first page
+        listSettings = new[]
         {
-            AppSettings.AdBlockEnabled = !AppSettings.AdBlockEnabled;
-            AdBlocker.SetEnabled(AppSettings.AdBlockEnabled);
-            UpdateSettings();
-        };
-        adBlockList = FindViewById<TextView>(Resource.Id.setting_adblock_list)!;
-        adBlockUpdate = FindViewById<TextView>(Resource.Id.setting_adblock_update)!;
-        adBlockUpdate.Click += async (_, _) =>
-        {
-            if (listUpdating)
-                return;
-            listUpdating = true;
-            listMessage = null;
-            UpdateListNote();
-            var result = await AdBlocker.UpdateAsync(); // back on the UI thread after
-            listUpdating = false;
-            listMessage = result switch
-            {
-                AdBlocker.UpdateResult.UpToDate => GetString(Resource.String.setting_adblock_up_to_date),
-                AdBlocker.UpdateResult.Failed => GetString(Resource.String.setting_adblock_update_failed),
-                _ => null,
-            };
-            UpdateListNote();
+            SetUpListSetting(AdBlocker.Ads, () => AppSettings.AdBlockEnabled, on => AppSettings.AdBlockEnabled = on,
+                Resource.Id.setting_adblock, Resource.Id.setting_adblock_title, Resource.Id.setting_adblock_summary,
+                Resource.Id.setting_adblock_switch, Resource.Id.setting_adblock_list, Resource.Id.setting_adblock_update),
+            SetUpListSetting(AdBlocker.Trackers, () => AppSettings.PrivacyBlockEnabled, on => AppSettings.PrivacyBlockEnabled = on,
+                Resource.Id.setting_privacy, Resource.Id.setting_privacy_title, Resource.Id.setting_privacy_summary,
+                Resource.Id.setting_privacy_switch, Resource.Id.setting_privacy_list, Resource.Id.setting_privacy_update),
         };
 
         themeTitle = FindViewById<TextView>(Resource.Id.setting_theme_title)!;
@@ -157,18 +132,73 @@ public partial class MainActivity
         lockSwitch.Checked = AppSettings.LockEnabled;
         // Without a screen lock there is nothing to check against, so the lock never shows.
         lockSummary.SetText(IsDeviceSecure() ? Resource.String.setting_lock_summary : Resource.String.setting_lock_no_screen_lock);
-        adBlockSwitch.Checked = AppSettings.AdBlockEnabled;
-        UpdateListNote();
+        foreach (var setting in listSettings)
+        {
+            setting.Toggle.Checked = setting.IsOn();
+            UpdateListNote(setting);
+        }
         UpdateThemeButtons();
     }
 
-    void UpdateListNote()
+    /// <summary>A filter list's row (title, summary, switch) and the row beneath with its date and Update button.</summary>
+    sealed class ListSetting
     {
-        adBlockUpdate.SetText(listUpdating ? Resource.String.setting_adblock_updating : Resource.String.setting_adblock_update);
-        adBlockUpdate.Enabled = !listUpdating;
-        adBlockUpdate.Alpha = listUpdating ? 0.5f : 1f;
+        public required FilterList List;
+        public required Func<bool> IsOn;
+        public required TextView Title, Summary, Note, Update;
+        public required Switch Toggle;
+        public bool Updating;
+        public string? Message; // the outcome of the last update, shown above the list's date
+    }
 
-        var list = AdBlocker.CurrentList();
+    ListSetting SetUpListSetting(FilterList list, Func<bool> isOn, Action<bool> setOn,
+        int rowId, int titleId, int summaryId, int switchId, int noteId, int updateId)
+    {
+        var setting = new ListSetting
+        {
+            List = list,
+            IsOn = isOn,
+            Title = FindViewById<TextView>(titleId)!,
+            Summary = FindViewById<TextView>(summaryId)!,
+            Toggle = FindViewById<Switch>(switchId)!,
+            Note = FindViewById<TextView>(noteId)!,
+            Update = FindViewById<TextView>(updateId)!,
+        };
+        // The whole row toggles; the switch itself only shows the state.
+        FindViewById(rowId)!.Click += (_, _) =>
+        {
+            setOn(!isOn());
+            list.SetEnabled(isOn());
+            UpdateSettings();
+        };
+        setting.Update.Click += async (_, _) =>
+        {
+            if (setting.Updating)
+                return;
+            setting.Updating = true;
+            setting.Message = null;
+            UpdateListNote(setting);
+            var result = await list.UpdateAsync(); // back on the UI thread after
+            setting.Updating = false;
+            setting.Message = result switch
+            {
+                FilterList.UpdateResult.UpToDate => GetString(Resource.String.setting_adblock_up_to_date),
+                FilterList.UpdateResult.Failed => GetString(Resource.String.setting_adblock_update_failed),
+                _ => null,
+            };
+            UpdateListNote(setting);
+        };
+        return setting;
+    }
+
+    void UpdateListNote(ListSetting setting)
+    {
+        var update = setting.Update;
+        update.SetText(setting.Updating ? Resource.String.setting_adblock_updating : Resource.String.setting_adblock_update);
+        update.Enabled = !setting.Updating;
+        update.Alpha = setting.Updating ? 0.5f : 1f;
+
+        var list = setting.List.CurrentList();
         string note;
         if (list.Downloaded && list.FetchedUtc is { } fetched)
         {
@@ -190,7 +220,7 @@ public partial class MainActivity
         {
             note = GetString(Resource.String.setting_adblock_builtin_undated);
         }
-        adBlockList.Text = listMessage is null ? note : listMessage + "\n" + note;
+        setting.Note.Text = setting.Message is null ? note : setting.Message + "\n" + note;
     }
 
     void UpdateThemeButtons()
@@ -237,16 +267,19 @@ public partial class MainActivity
 
         int[][] states = { new[] { Android.Resource.Attribute.StateChecked }, Array.Empty<int>() };
         // Off: a thumb in the text colour on a faint track, so it reads in light and dark.
-        adBlockTitle.SetTextColor(foreground);
-        adBlockSummary.SetTextColor(hint);
-        adBlockList.SetTextColor(hint);
         var density = Resources!.DisplayMetrics!.Density;
-        var pill = new GradientDrawable();
-        pill.SetCornerRadius(20 * density);
-        pill.SetStroke((int)Math.Round(1.5 * density), accent);
-        adBlockUpdate.Background = new RippleDrawable(ColorStateList.ValueOf(Color.Argb(60, accent.R, accent.G, accent.B)), pill, null);
-        adBlockUpdate.SetTextColor(foreground);
-        foreach (var toggle in new[] { lockSwitch, adBlockSwitch })
+        foreach (var setting in listSettings)
+        {
+            setting.Title.SetTextColor(foreground);
+            setting.Summary.SetTextColor(hint);
+            setting.Note.SetTextColor(hint);
+            var pill = new GradientDrawable();
+            pill.SetCornerRadius(20 * density);
+            pill.SetStroke((int)Math.Round(1.5 * density), accent);
+            setting.Update.Background = new RippleDrawable(ColorStateList.ValueOf(Color.Argb(60, accent.R, accent.G, accent.B)), pill, null);
+            setting.Update.SetTextColor(foreground);
+        }
+        foreach (var toggle in listSettings.Select(s => s.Toggle).Prepend(lockSwitch))
         {
             toggle.ThumbTintList = new ColorStateList(states, new int[] { accent, foreground });
             toggle.TrackTintList = new ColorStateList(states, new int[] { Color.Argb(110, accent.R, accent.G, accent.B), hint });

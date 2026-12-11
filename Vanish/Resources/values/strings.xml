@@ -45,6 +45,8 @@
     <string name="setting_lock_no_screen_lock">Set up a screen lock on this phone to use this</string>
     <string name="setting_adblock">Ad blocker</string>
     <string name="setting_adblock_summary">Enable built-in ad blocking using EasyList</string>
+    <string name="setting_privacy">Tracker blocker</string>
+    <string name="setting_privacy_summary">Enable built-in tracker blocking using EasyPrivacy</string>
     <string name="setting_adblock_update">Update</string>
     <string name="setting_adblock_updating">Updating…</string>
     <string name="setting_adblock_builtin">List updated on %1$s</string>

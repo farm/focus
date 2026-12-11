@@ -11,6 +11,7 @@ static class AppSettings
     const string LockKey = "lock";
     const string ThemeKey = "theme";
     const string AdBlockKey = "adblock";
+    const string PrivacyBlockKey = "privacy";
 
     static Dictionary<string, string>? values;
     static string? path;
@@ -27,6 +28,13 @@ static class AppSettings
     {
         get => Get(AdBlockKey) != "off";
         set => Set(AdBlockKey, value ? "on" : "off");
+    }
+
+    /// <summary>Block tracking requests with the built-in EasyPrivacy. On by default.</summary>
+    public static bool PrivacyBlockEnabled
+    {
+        get => Get(PrivacyBlockKey) != "off";
+        set => Set(PrivacyBlockKey, value ? "on" : "off");
     }
 
     /// <summary>Light, dark, or whatever the phone uses (the default).</summary>

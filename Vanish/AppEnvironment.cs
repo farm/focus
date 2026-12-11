@@ -20,8 +20,8 @@ static class AppEnvironment
     const string TestKeptTabsFile = "pinned_tabs.test.txt";
     const string SettingsFile = "settings.txt";
     const string TestSettingsFile = "settings.test.txt";
-    const string FilterListFile = "easylist.txt";
-    const string TestFilterListFile = "easylist.test.txt";
+    // Downloaded filter lists keep their names; a test session puts ".test" before the extension.
+    static readonly string[] FilterListFiles = { "easylist.txt", "easyprivacy.txt" };
 
     public static bool IsTestSession { get; private set; }
 
@@ -41,11 +41,13 @@ static class AppEnvironment
     /// <summary>The settings file for this session (files/).</summary>
     public static string SettingsFileName => IsTestSession ? TestSettingsFile : SettingsFile;
 
-    /// <summary>The downloaded ad block list for this session (files/), when there is one.</summary>
-    public static string FilterListFileName => IsTestSession ? TestFilterListFile : FilterListFile;
+    /// <summary>Where this session keeps a downloaded filter list (files/), e.g. "easylist.txt".</summary>
+    public static string FilterListFileName(string list) => IsTestSession ? TestName(list) : list;
+
+    static string TestName(string list) => System.IO.Path.ChangeExtension(list, ".test" + System.IO.Path.GetExtension(list));
 
     /// <summary>Files in files/ that DataWiper leaves alone: both sessions' state, downloaded lists, and the marker.</summary>
     public static bool IsKeptFile(string name) =>
-        name is KeptTabsFile or TestKeptTabsFile or SettingsFile or TestSettingsFile or FilterListFile or TestFilterListFile
-            or TestSessionMarker;
+        name is KeptTabsFile or TestKeptTabsFile or SettingsFile or TestSettingsFile
+            or TestSessionMarker || FilterListFiles.Any(list => name == list || name == TestName(list));
 }
