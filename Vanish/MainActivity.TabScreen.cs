@@ -1,3 +1,4 @@
+using Android.App;
 using Android.Content.Res;
 using Android.Graphics;
 using Android.Graphics.Drawables;
@@ -15,6 +16,7 @@ public partial class MainActivity
     EditText tabsAddress = null!;
     TabListAdapter tabAdapter = null!;
     View newTabRow = null!;
+    ImageButton tabsMenu = null!;
 
     bool TabScreenVisible => tabScreen.Visibility == ViewStates.Visible;
 
@@ -24,6 +26,8 @@ public partial class MainActivity
         tabList = FindViewById<SwipeDismissListView>(Resource.Id.tab_list)!;
         tabsTitle = FindViewById<TextView>(Resource.Id.tabs_title)!;
         tabsAddress = FindViewById<EditText>(Resource.Id.tabs_address)!;
+        tabsMenu = FindViewById<ImageButton>(Resource.Id.tabs_menu)!;
+        tabsMenu.Click += (_, _) => ShowTabsMenu();
 
         tabAdapter = new TabListAdapter(this, tabs, () => current, CloseFromTabScreen, TogglePin);
         // Swipe a tab row left or right to close it (not the "New tab" footer row).
@@ -87,6 +91,114 @@ public partial class MainActivity
         RefreshTabScreen();
     }
 
+    /// <summary>
+    /// The tab screen's "..." menu, for all tabs at once: close all, close the others,
+    /// keep all, stop keeping all. A card dropping down from the button, rows as in the
+    /// browser's menu; each is disabled when it would change nothing.
+    /// </summary>
+    void ShowTabsMenu()
+    {
+        if (tabsAddress.HasFocus)
+        {
+            HideKeyboard();
+            tabsAddress.ClearFocus();
+            tabScreen.RequestFocus();
+        }
+        var density = Resources!.DisplayMetrics!.Density;
+        var sheet = new LinearLayout(this) { Orientation = Android.Widget.Orientation.Vertical };
+        var pad = (int)(8 * density);
+        sheet.SetPadding(0, pad, 0, pad);
+        var card = new GradientDrawable();
+        card.SetColor(GetColor(Resource.Color.address_background));
+        card.SetCornerRadius(20 * density);
+        // A faint outline: the current tab's row is the same colour as the card, and the menu drops over it.
+        var hint = new Color(GetColor(Resource.Color.chrome_hint));
+        card.SetStroke(Math.Max(1, (int)density), Color.Argb(70, hint.R, hint.G, hint.B));
+        sheet.Background = card;
+
+        var popup = new PopupWindow(sheet, (int)(280 * density), ViewGroup.LayoutParams.WrapContent, true)
+        {
+            Elevation = 8 * density,
+            OutsideTouchable = true,
+        };
+        popup.SetBackgroundDrawable(new ColorDrawable(Color.Transparent)); // lets outside taps and Back dismiss it
+
+        void Run(Action action)
+        {
+            popup.Dismiss();
+            action();
+        }
+
+        var cur = Current;
+        sheet.AddView(MenuRow(Resource.Drawable.ic_close, null, GetString(Resource.String.close_all_tabs),
+            tabs.Count > 1 || tabs.Any(t => !IsUnused(t)), () => Run(() => ConfirmClose(tabs.ToList(), Resource.String.close_all_tabs_confirm))));
+        sheet.AddView(MenuRow(Resource.Drawable.ic_close, null, GetString(Resource.String.close_other_tabs),
+            tabs.Count > 1, () => Run(() => ConfirmClose(tabs.Where(t => t != cur).ToList(), Resource.String.close_other_tabs_confirm))));
+        sheet.AddView(MenuRow(Resource.Drawable.ic_pin_filled, null, GetString(Resource.String.keep_all_tabs),
+            tabs.Any(t => t.Url.Length > 0 && !t.Pinned), () => Run(() => KeepAllTabs(true))));
+        sheet.AddView(MenuRow(Resource.Drawable.ic_pin, null, GetString(Resource.String.unkeep_all_tabs),
+            tabs.Any(t => t.Pinned), () => Run(() => KeepAllTabs(false))));
+
+        popup.ShowAsDropDown(tabsMenu, 0, 0, GravityFlags.End);
+    }
+
+    /// <summary>
+    /// Closes several tabs, asking first when there is more than one: Undo brings back only
+    /// one tab, so this can't be taken back. A single tab closes as usual, with Undo.
+    /// </summary>
+    void ConfirmClose(List<BrowserTab> victims, int question)
+    {
+        if (victims.Count <= 1)
+        {
+            foreach (var tab in victims)
+                CloseFromTabScreen(tab);
+            return;
+        }
+        var builder = new AlertDialog.Builder(this, Android.Resource.Style.ThemeDeviceDefaultDialogAlert)!
+            .SetTitle(GetString(question, victims.Count))!
+            .SetPositiveButton(GetString(Resource.String.close), (_, _) => CloseTabs(victims))!
+            .SetNegativeButton(GetString(Resource.String.cancel), (_, _) => { })!;
+        if (victims.Any(t => t.Pinned))
+            builder.SetMessage(Resource.String.close_confirm_kept);
+        builder.Show();
+    }
+
+    void CloseTabs(List<BrowserTab> victims)
+    {
+        // Undo covers the last single close only; it would bring one of these back alone.
+        HideUndoBar();
+        FinishClosed();
+        var cur = Current;
+        var all = victims.Count >= tabs.Count;
+        if (all)
+            HideTabScreen(); // straight to the fresh blank tab that replaces them
+        // The current tab last, so closing it never shows (and loads) a tab about to close.
+        foreach (var tab in victims.OrderBy(t => t == cur))
+        {
+            if (tab.Pinned)
+                ForgetParked(tab.Url);
+            CloseTab(tab, undoable: false);
+        }
+        if (!all)
+            RefreshTabScreen();
+    }
+
+    /// <summary>Keep (or stop keeping) every tab with a page in it.</summary>
+    void KeepAllTabs(bool keep)
+    {
+        foreach (var tab in tabs)
+        {
+            if (keep && tab.Url.Length == 0)
+                continue; // nothing to reopen
+            tab.Pinned = keep;
+        }
+        if (!keep)
+            parkedKept.Clear(); // kept tabs closed with Back would still reopen next time
+        SaveKept();
+        tabAdapter.NotifyDataSetChanged();
+        Toast.MakeText(this, keep ? Resource.String.tabs_kept : Resource.String.tabs_unkept, ToastLength.Short)!.Show();
+    }
+
     /// <summary>A blank tab nothing has been loaded in yet.</summary>
     static bool IsUnused(BrowserTab tab) => tab.Url.Length == 0 && !tab.View.CanGoBack();
 
@@ -144,6 +256,7 @@ public partial class MainActivity
         var hint = new Color(GetColor(Resource.Color.chrome_hint));
         tabScreen.SetBackgroundColor(chrome);
         tabsTitle.SetTextColor(hint);
+        tabsMenu.ImageTintList = ColorStateList.ValueOf(onChrome);
         newTabRow.FindViewById<ImageView>(Resource.Id.new_tab_row_icon)!.ImageTintList = ColorStateList.ValueOf(onChrome);
         newTabRow.FindViewById<TextView>(Resource.Id.new_tab_row_text)!.SetTextColor(onChrome);
 

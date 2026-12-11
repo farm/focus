@@ -29,6 +29,17 @@
     <string name="tab_pinned">Tab will reopen next time</string>
     <string name="tab_unpinned">Tab will close with the app</string>
     <string name="tab_closed">Closed %1$s</string>
+    <string name="tabs_menu">All tabs</string>
+    <string name="close_all_tabs">Close all tabs</string>
+    <string name="close_other_tabs">Close other tabs</string>
+    <string name="keep_all_tabs">Keep all tabs</string>
+    <string name="unkeep_all_tabs">Stop keeping all tabs</string>
+    <string name="close_all_tabs_confirm">Close all %1$d tabs?</string>
+    <string name="close_other_tabs_confirm">Close the %1$d other tabs?</string>
+    <string name="close_confirm_kept">Kept tabs among them won\'t reopen next time.</string>
+    <string name="close">Close</string>
+    <string name="tabs_kept">All tabs will reopen next time</string>
+    <string name="tabs_unkept">All tabs will close with the app</string>
     <string name="undo">Undo</string>
     <string name="more_options">More options</string>
     <string name="back">Back</string>
