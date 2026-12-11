@@ -73,6 +73,7 @@ public partial class MainActivity : Activity, ITabHost
         SetUpHistory();
         SetUpSettings();
         SetUpRefresh();
+        SetUpDim();
         SetUpLock();
 
         tabButton.Click += (_, _) => ShowTabScreen();
@@ -197,11 +198,12 @@ public partial class MainActivity : Activity, ITabHost
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("android30.0")]
-    static WindowInsets ApplyInsets(View v, WindowInsets insets)
+    WindowInsets ApplyInsets(View v, WindowInsets insets)
     {
         var bars = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
         var ime = insets.GetInsets(WindowInsets.Type.Ime());
         v.SetPadding(bars.Left, bars.Top, bars.Right, Math.Max(bars.Bottom, ime.Bottom));
+        SetKeyboardUp(insets.IsVisible(WindowInsets.Type.Ime()));
         return WindowInsets.Consumed!;
     }
 

@@ -99,6 +99,7 @@ public partial class MainActivity
             return at[1] - sheet.MeasuredHeight;
         }
         popup.ShowAtLocation(root, GravityFlags.Top | GravityFlags.Left, 0, Top());
+        SetMenuUp(true);
 
         // The bar moves after the menu opens when the keyboard was up (opening the menu
         // closes it) or the window resizes: follow it.
@@ -108,7 +109,11 @@ public partial class MainActivity
                 popup.Update(0, Top(), -1, -1);
         }
         bottomBar.LayoutChange += Follow;
-        popup.DismissEvent += (_, _) => bottomBar.LayoutChange -= Follow;
+        popup.DismissEvent += (_, _) =>
+        {
+            bottomBar.LayoutChange -= Follow;
+            SetMenuUp(false);
+        };
     }
 
     /// <summary>A Back or Forward row naming the page it leads to, disabled when there is none.</summary>
