@@ -37,4 +37,26 @@
     <AssemblyVersion>$(ApplicationDisplayVersion)</AssemblyVersion>
     <FileVersion>$(ApplicationDisplayVersion)</FileVersion>
   </PropertyGroup>
+
+  <!--
+    Release builds are signed with the Google Play upload key, kept outside the repo in
+    VanishSecretDir (by default .secret three folders above this project, beside the
+    checkout: C:\dev\.secret for C:\dev\claude\focus): vanish-upload.keystore, and its
+    password alone in vanish-upload.pass. Google re-signs the app for users with its own key.
+    Without the keystore, Release builds fall back to the debug key, which Play rejects.
+  -->
+  <PropertyGroup>
+    <VanishSecretDir Condition="'$(VanishSecretDir)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)..\..\..\.secret'))</VanishSecretDir>
+    <_VanishUploadKey>$(VanishSecretDir)\vanish-upload.keystore</_VanishUploadKey>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and Exists('$(_VanishUploadKey)')">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(_VanishUploadKey)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>vanish-upload</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>file:$(VanishSecretDir)\vanish-upload.pass</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>file:$(VanishSecretDir)\vanish-upload.pass</AndroidSigningKeyPass>
+  </PropertyGroup>
+  <Target Name="_VanishWarnUnsigned" BeforeTargets="Build" Condition="'$(Configuration)' == 'Release' and !Exists('$(_VanishUploadKey)')">
+    <Warning Text="No upload key at $(_VanishUploadKey): this Release build is signed with the debug key, which Google Play rejects." />
+  </Target>
 </Project>
