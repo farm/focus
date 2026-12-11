@@ -25,7 +25,7 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true" />
 
-            <!-- Dims the page while the keyboard or the "..." menu is up; touches pass through. -->
+            <!-- Dims the page while the keyboard or the "..." menu is up; a tap on it only closes them. -->
             <View
                 android:id="@+id/web_dim"
                 android:layout_width="match_parent"
