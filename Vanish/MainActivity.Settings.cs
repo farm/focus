@@ -15,7 +15,7 @@ public partial class MainActivity
     TextView lockTitle = null!;
     TextView lockSummary = null!;
     Switch lockSwitch = null!;
-    ListSetting[] listSettings = null!; // EasyList, then EasyPrivacy
+    ListSetting[] listSettings = null!; // EasyList, EasyPrivacy, the Cookie List
     TextView themeTitle = null!;
     View themeChoices = null!;
     (AppTheme Theme, TextView View)[] themeButtons = null!;
@@ -50,6 +50,9 @@ public partial class MainActivity
             SetUpListSetting(AdBlocker.Trackers, () => AppSettings.PrivacyBlockEnabled, on => AppSettings.PrivacyBlockEnabled = on,
                 Resource.Id.setting_privacy, Resource.Id.setting_privacy_title, Resource.Id.setting_privacy_summary,
                 Resource.Id.setting_privacy_switch, Resource.Id.setting_privacy_list, Resource.Id.setting_privacy_update),
+            SetUpListSetting(AdBlocker.Cookies, () => AppSettings.CookieBlockEnabled, on => AppSettings.CookieBlockEnabled = on,
+                Resource.Id.setting_cookies, Resource.Id.setting_cookies_title, Resource.Id.setting_cookies_summary,
+                Resource.Id.setting_cookies_switch, Resource.Id.setting_cookies_list, Resource.Id.setting_cookies_update),
         };
 
         themeTitle = FindViewById<TextView>(Resource.Id.setting_theme_title)!;
@@ -191,6 +194,9 @@ public partial class MainActivity
         return setting;
     }
 
+    // "! Last modified:" as EasyList ("11 Dec 2026 20:43 UTC") and Fanboy ("2026-12-11 11:35 UTC") write it.
+    static readonly string[] ListDateFormats = { "d MMM yyyy HH:mm 'UTC'", "yyyy-MM-dd HH:mm 'UTC'" };
+
     void UpdateListNote(ListSetting setting)
     {
         var update = setting.Update;
@@ -207,7 +213,7 @@ public partial class MainActivity
                 Android.Text.Format.FormatStyleFlags.ShowYear | Android.Text.Format.FormatStyleFlags.AbbrevMonth);
             note = GetString(Resource.String.setting_adblock_fetched, new Java.Lang.String(when ?? ""));
         }
-        else if (list.ListDate is { } header && DateTime.TryParseExact(header, "dd MMM yyyy HH:mm 'UTC'",
+        else if (list.ListDate is { } header && DateTime.TryParseExact(header, ListDateFormats,
                      System.Globalization.CultureInfo.InvariantCulture,
                      System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var date))
         {

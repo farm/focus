@@ -30,7 +30,7 @@ enum RequestType
 }
 
 /// <summary>
-/// Blocks ad and tracker requests with EasyList and EasyPrivacy (Adblock Plus filter syntax;
+/// Blocks ads, trackers and cookie notices with EasyList, EasyPrivacy and the EasyList Cookie List (Adblock Plus filter syntax;
 /// element hiding in ElementHiding), each switched on its own in Settings. Pages themselves are
 /// never blocked, only what they load. Called from WebView's network threads.
 /// </summary>
@@ -40,13 +40,17 @@ static class AdBlocker
 
     public static readonly FilterList Ads = new("EasyList", "easylist.txt", "https://easylist.to/easylist/easylist.txt");
     public static readonly FilterList Trackers = new("EasyPrivacy", "easyprivacy.txt", "https://easylist.to/easylist/easyprivacy.txt");
-    static readonly FilterList[] Lists = { Ads, Trackers };
+    public static readonly FilterList Cookies = new("Cookie List", "fanboy-cookiemonster.txt", "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt");
+    static readonly FilterList[] Lists = { Ads, Trackers, Cookies };
+
+    static bool AnyEnabled => Ads.Enabled || Trackers.Enabled || Cookies.Enabled;
 
     /// <summary>Call from the UI thread once settings are loaded.</summary>
     public static void Init(Context context)
     {
         Ads.Init(context, AppSettings.AdBlockEnabled);
         Trackers.Init(context, AppSettings.PrivacyBlockEnabled);
+        Cookies.Init(context, AppSettings.CookieBlockEnabled);
 
         // Service workers fetch outside any tab: filter those too (no page known, so
         // they count as third-party and $domain= rules don't apply).
@@ -56,7 +60,7 @@ static class AdBlocker
     /// <summary>An empty response for a blocked request, null to let it through.</summary>
     public static WebResourceResponse? Intercept(IWebResourceRequest? request, string? pageHost)
     {
-        if (!Ads.Enabled && !Trackers.Enabled || request?.Url?.ToString() is not { } url)
+        if (!AnyEnabled || request?.Url?.ToString() is not { } url)
             return null;
         if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("ws", StringComparison.OrdinalIgnoreCase))
             return null;
@@ -84,7 +88,7 @@ static class AdBlocker
     /// </summary>
     public static void HideElements(WebView view, string? url)
     {
-        if (!Ads.Enabled && !Trackers.Enabled || url is null ||
+        if (!AnyEnabled || url is null ||
             !url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || Android.Net.Uri.Parse(url)?.Host is not { Length: > 0 } host)
             return;
         foreach (var list in Lists)
@@ -186,7 +190,7 @@ static class AdBlocker
 sealed class FilterList
 {
     const string Tag = "Vanish";
-    /// <summary>Fewer rules than this after an update means a broken download, not a list.</summary>
+    /// <summary>Fewer rules than this (network and element hiding) after an update means a broken download, not a list.</summary>
     const int MinRules = 10_000;
 
     public readonly string Name;
@@ -302,8 +306,8 @@ sealed class FilterList
                 throw new InvalidDataException("not an Adblock Plus list");
             var watch = Stopwatch.StartNew();
             var engine = FilterEngine.Parse(new StringReader(text));
-            if (engine.Count < MinRules)
-                throw new InvalidDataException($"only {engine.Count} rules");
+            if (engine.Count + engine.Hiding.Count < MinRules)
+                throw new InvalidDataException($"only {engine.Count + engine.Hiding.Count} rules");
 
             var tmp = path + ".tmp";
             await File.WriteAllTextAsync(tmp, text).ConfigureAwait(false);

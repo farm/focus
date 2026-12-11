@@ -12,6 +12,7 @@ static class AppSettings
     const string ThemeKey = "theme";
     const string AdBlockKey = "adblock";
     const string PrivacyBlockKey = "privacy";
+    const string CookieBlockKey = "cookies";
 
     static Dictionary<string, string>? values;
     static string? path;
@@ -35,6 +36,13 @@ static class AppSettings
     {
         get => Get(PrivacyBlockKey) != "off";
         set => Set(PrivacyBlockKey, value ? "on" : "off");
+    }
+
+    /// <summary>Hide cookie notices with the built-in EasyList Cookie List. Off by default: opt in.</summary>
+    public static bool CookieBlockEnabled
+    {
+        get => Get(CookieBlockKey) == "on";
+        set => Set(CookieBlockKey, value ? "on" : "off");
     }
 
     /// <summary>Light, dark, or whatever the phone uses (the default).</summary>

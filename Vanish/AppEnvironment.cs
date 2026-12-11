@@ -21,7 +21,7 @@ static class AppEnvironment
     const string SettingsFile = "settings.txt";
     const string TestSettingsFile = "settings.test.txt";
     // Downloaded filter lists keep their names; a test session puts ".test" before the extension.
-    static readonly string[] FilterListFiles = { "easylist.txt", "easyprivacy.txt" };
+    static readonly string[] FilterListFiles = { "easylist.txt", "easyprivacy.txt", "fanboy-cookiemonster.txt" };
 
     public static bool IsTestSession { get; private set; }
 
