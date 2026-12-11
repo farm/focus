@@ -12,7 +12,7 @@ sealed class ElementHiding
     /// <summary>Generic selectors per CSS rule. One unsupported selector voids its whole rule,
     /// so groups stay small (Adblock Plus injects these lists the same way).</summary>
     const int GroupSize = 400;
-    const string Hide = "{display:none!important}\n";
+    internal const string Hide = "{display:none!important}\n";
 
     readonly List<string> generic = new();
     readonly HashSet<string> genericSet = new();

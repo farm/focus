@@ -52,6 +52,11 @@ static class AppSettings
         set => Set(ThemeKey, value switch { AppTheme.Light => "light", AppTheme.Dark => "dark", _ => "system" });
     }
 
+    /// <summary>How many hits a filter list has had, all time (key: the list's key).</summary>
+    public static long GetHits(string list) => long.TryParse(Get("hits." + list), out var n) ? n : 0;
+
+    public static void SetHits(string list, long hits) => Set("hits." + list, hits.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
     public static void Load(Context context)
     {
         path = System.IO.Path.Combine(context.FilesDir!.AbsolutePath, AppEnvironment.SettingsFileName);

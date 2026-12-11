@@ -254,7 +254,10 @@ sealed class TabWebViewClient : WebViewClient
     public override void OnPageFinished(WebView? view, string? url)
     {
         if (view is not null)
+        {
             AdBlocker.HideElements(view, url);
+            AdBlocker.CountHidden(view, url);
+        }
         tab.SetUrl(url);
         tab.HistoryChanged(); // title and scroll state settle here
         host.OnTabChanged(tab);

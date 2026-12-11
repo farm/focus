@@ -133,6 +133,7 @@ public partial class MainActivity : Activity, ITabHost
 
     protected override void OnPause()
     {
+        AdBlocker.SaveHits();
         Current?.View.OnPause();
         Current?.View.PauseTimers();
         base.OnPause();
@@ -151,6 +152,7 @@ public partial class MainActivity : Activity, ITabHost
         try
         {
             SaveKept(); // the latest addresses/titles of kept tabs
+            AdBlocker.SaveHits();
             if (closed is { } pending)
                 tabs.Add(pending.Tab); // a tab waiting on Undo gets wiped with the rest
             closed = null;

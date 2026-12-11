@@ -38,9 +38,9 @@ static class AdBlocker
 {
     const string Tag = "Vanish";
 
-    public static readonly FilterList Ads = new("EasyList", "easylist.txt", "https://easylist.to/easylist/easylist.txt");
-    public static readonly FilterList Trackers = new("EasyPrivacy", "easyprivacy.txt", "https://easylist.to/easylist/easyprivacy.txt");
-    public static readonly FilterList Cookies = new("Cookie List", "fanboy-cookiemonster.txt", "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt");
+    public static readonly FilterList Ads = new("EasyList", "ads", "easylist.txt", "https://easylist.to/easylist/easylist.txt");
+    public static readonly FilterList Trackers = new("EasyPrivacy", "trackers", "easyprivacy.txt", "https://easylist.to/easylist/easyprivacy.txt");
+    public static readonly FilterList Cookies = new("Cookie List", "cookies", "fanboy-cookiemonster.txt", "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt");
     static readonly FilterList[] Lists = { Ads, Trackers, Cookies };
 
     static bool AnyEnabled => Ads.Enabled || Trackers.Enabled || Cookies.Enabled;
@@ -70,6 +70,7 @@ static class AdBlocker
         {
             if (list.Match(url, pageHost, type) is not { } filter)
                 continue;
+            list.Hit();
 #if DEBUG
             Android.Util.Log.Debug(Tag, $"Blocked {url} by {list.Name}: {filter.Text}");
 #endif
@@ -93,6 +94,31 @@ static class AdBlocker
             return;
         foreach (var list in Lists)
             list.HideElements(view, url, host);
+    }
+
+    /// <summary>
+    /// Counts what each list's stylesheet hides once the page has loaded, and again a few
+    /// seconds later for what scripts add after (cookie notices often come late). UI thread.
+    /// </summary>
+    public static void CountHidden(WebView view, string? url)
+    {
+        if (!AnyEnabled || url is null)
+            return;
+        foreach (var list in Lists)
+            list.CountHidden(view);
+        view.PostDelayed(() =>
+        {
+            if (view.Url == url)
+                foreach (var list in Lists)
+                    list.CountHidden(view);
+        }, 5000);
+    }
+
+    /// <summary>Keeps each list's hit count in settings. UI thread.</summary>
+    public static void SaveHits()
+    {
+        foreach (var list in Lists)
+            list.SaveHits();
     }
 
     internal static string JsEscape(string s)
@@ -194,7 +220,10 @@ sealed class FilterList
     const int MinRules = 10_000;
 
     public readonly string Name;
+    /// <summary>Names the list in settings (its hit count).</summary>
+    public readonly string Key;
     readonly string asset, url;
+    long hits, savedHits;
     volatile Task<FilterEngine>? loading;
     Android.Content.Res.AssetManager? assets;
     string? downloadedPath;
@@ -203,12 +232,13 @@ sealed class FilterList
     /// <summary>Mirrors the setting, readable from any thread.</summary>
     public volatile bool Enabled;
 
-    public FilterList(string name, string asset, string url) => (Name, this.asset, this.url) = (name, asset, url);
+    public FilterList(string name, string key, string asset, string url) => (Name, Key, this.asset, this.url) = (name, key, asset, url);
 
     public void Init(Context context, bool enabled)
     {
         assets = context.Assets;
         downloadedPath = System.IO.Path.Combine(context.FilesDir!.AbsolutePath, AppEnvironment.FilterListFileName(asset));
+        hits = savedHits = AppSettings.GetHits(Key);
         SetEnabled(enabled);
     }
 
@@ -343,9 +373,54 @@ sealed class FilterList
         }
     }
 
-    /// <summary>A name for this list's &lt;style&gt; element that pages can't predict.</summary>
+    /// <summary>Requests blocked plus elements hidden, all time. Any thread.</summary>
+    public long Hits => Interlocked.Read(ref hits);
+
+    public void Hit(int count = 1) => Interlocked.Add(ref hits, count);
+
+    /// <summary>Writes the count to settings if it changed. UI thread.</summary>
+    public void SaveHits()
+    {
+        var now = Hits;
+        if (now == savedHits)
+            return;
+        AppSettings.SetHits(Key, now);
+        savedHits = now;
+    }
+
+    /// <summary>
+    /// Counts the elements this list hides on the page that weren't counted yet (each once per
+    /// page, however often this runs; nothing inside an element already hidden). Each hiding
+    /// rule also sets a custom property named after the list, which children inherit: walk
+    /// the page, and an element that has it starts a hidden subtree. Running the list's
+    /// selectors with querySelectorAll instead takes over a second on a big list. UI thread.
+    /// </summary>
+    public void CountHidden(WebView view)
+    {
+        if (!Enabled)
+            return;
+        countScript ??=
+            $"(function(){{try{{var d=document;if(!d.body||!d.getElementById('{styleId}'))return 0;" +
+            $"var k='{styleId}n',seen=window[k];if(!seen){{seen=new WeakSet();Object.defineProperty(window,k,{{value:seen}});}}" +
+            "var n=0,w=d.createTreeWalker(d.body,1,{acceptNode:function(e){" +
+            $"if(!getComputedStyle(e).getPropertyValue('--{styleId}'))return 1;" +
+            "if(!seen.has(e)){seen.add(e);n++;}return 2;}});while(w.nextNode());return n;}catch(x){return 0;}})()";
+#if DEBUG
+        var watch = Stopwatch.StartNew();
+#endif
+        view.EvaluateJavascript(countScript, new AdBlocker.JsResult(result =>
+        {
+            if (int.TryParse(result, out var n) && n > 0)
+                Hit(n);
+#if DEBUG
+            Android.Util.Log.Debug(Tag, $"{Name} counted {result} newly hidden in {watch.ElapsedMilliseconds} ms, {Hits} hits so far");
+#endif
+        }));
+    }
+
+    /// <summary>A name for this list's &lt;style&gt; element (and its custom property) that pages can't predict.</summary>
     readonly string styleId = "v" + Guid.NewGuid().ToString("N")[..12];
-    string? lastScriptCss, lastScript;
+    string? lastScriptCss, lastScript, countScript;
 
     /// <summary>Adds this list's element hiding for <paramref name="host"/>, if the list is on and parsed.</summary>
     public void HideElements(WebView view, string url, string host)
@@ -357,11 +432,12 @@ sealed class FilterList
 
         if (!ReferenceEquals(css, lastScriptCss))
         {
+            lastScriptCss = css;
+            css = css.Replace(ElementHiding.Hide, $"{{display:none!important;--{styleId}:1}}\n"); // marks hits for CountHidden
             lastScript =
                 "(function(){var d=document,p=d.head||d.documentElement;" +
                 $"if(!p||d.getElementById('{styleId}'))return;" +
                 $"var s=d.createElement('style');s.id='{styleId}';s.textContent='{AdBlocker.JsEscape(css)}';p.appendChild(s);}})()";
-            lastScriptCss = css;
         }
         view.EvaluateJavascript(lastScript!, null);
 #if DEBUG

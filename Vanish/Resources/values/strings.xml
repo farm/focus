@@ -67,6 +67,11 @@
     <string name="setting_adblock_updating">Updating…</string>
     <string name="setting_adblock_builtin">List updated on %1$s</string>
     <string name="setting_adblock_builtin_undated">List outdated.</string>
+    <!-- Under each list on the Settings page: requests it blocked plus elements it hid, all time. -->
+    <plurals name="setting_list_hits">
+        <item quantity="one">%1$s hit so far</item>
+        <item quantity="other">%1$s hits so far</item>
+    </plurals>
     <string name="setting_adblock_fetched">List updated on %1$s</string>
     <string name="setting_adblock_up_to_date">Already up to date</string>
     <string name="setting_adblock_update_failed">Couldn\'t update the list. Check the connection and try again</string>

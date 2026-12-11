@@ -230,6 +230,9 @@ public partial class MainActivity
         {
             note = GetString(Resource.String.setting_adblock_builtin_undated);
         }
+        var hits = setting.List.Hits;
+        note += "\n" + Resources!.GetQuantityString(Resource.Plurals.setting_list_hits, (int)Math.Min(hits, int.MaxValue),
+            new Java.Lang.String(hits.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)));
         setting.Note.Text = setting.Message is null ? note : setting.Message + "\n" + note;
     }
 
