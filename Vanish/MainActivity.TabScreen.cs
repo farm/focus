@@ -134,10 +134,10 @@ public partial class MainActivity
             tabs.Count > 1 || tabs.Any(t => !IsUnused(t)), () => Run(() => ConfirmClose(tabs.ToList(), Resource.String.close_all_tabs_confirm))));
         sheet.AddView(MenuRow(Resource.Drawable.ic_close, null, GetString(Resource.String.close_other_tabs),
             tabs.Count > 1, () => Run(() => ConfirmClose(tabs.Where(t => t != cur).ToList(), Resource.String.close_other_tabs_confirm))));
-        sheet.AddView(MenuRow(Resource.Drawable.ic_pin_filled, null, GetString(Resource.String.keep_all_tabs),
-            tabs.Any(t => t.Url.Length > 0 && !t.Pinned), () => Run(() => KeepAllTabs(true))));
-        sheet.AddView(MenuRow(Resource.Drawable.ic_pin, null, GetString(Resource.String.unkeep_all_tabs),
-            tabs.Any(t => t.Pinned), () => Run(() => KeepAllTabs(false))));
+        sheet.AddView(MenuRow(Resource.Drawable.ic_pin_filled, null, GetString(Resource.String.pin_all_tabs),
+            tabs.Any(t => t.Url.Length > 0 && !t.Pinned), () => Run(() => PinAllTabs(true))));
+        sheet.AddView(MenuRow(Resource.Drawable.ic_pin, null, GetString(Resource.String.unpin_all_tabs),
+            tabs.Any(t => t.Pinned), () => Run(() => PinAllTabs(false))));
 
         popup.ShowAsDropDown(tabsMenu, 0, 0, GravityFlags.End);
     }
@@ -159,7 +159,7 @@ public partial class MainActivity
             .SetPositiveButton(GetString(Resource.String.close), (_, _) => CloseTabs(victims))!
             .SetNegativeButton(GetString(Resource.String.cancel), (_, _) => { })!;
         if (victims.Any(t => t.Pinned))
-            builder.SetMessage(Resource.String.close_confirm_kept);
+            builder.SetMessage(Resource.String.close_confirm_pinned);
         builder.Show();
     }
 
@@ -183,20 +183,20 @@ public partial class MainActivity
             RefreshTabScreen();
     }
 
-    /// <summary>Keep (or stop keeping) every tab with a page in it.</summary>
-    void KeepAllTabs(bool keep)
+    /// <summary>Pin (or unpin) every tab with a page in it.</summary>
+    void PinAllTabs(bool pin)
     {
         foreach (var tab in tabs)
         {
-            if (keep && tab.Url.Length == 0)
+            if (pin && tab.Url.Length == 0)
                 continue; // nothing to reopen
-            tab.Pinned = keep;
+            tab.Pinned = pin;
         }
-        if (!keep)
-            parkedKept.Clear(); // kept tabs closed with Back would still reopen next time
+        if (!pin)
+            parkedKept.Clear(); // pinned tabs closed with Back would still reopen next time
         SaveKept();
         tabAdapter.NotifyDataSetChanged();
-        Toast.MakeText(this, keep ? Resource.String.tabs_kept : Resource.String.tabs_unkept, ToastLength.Short)!.Show();
+        Toast.MakeText(this, pin ? Resource.String.tabs_pinned : Resource.String.tabs_unpinned, ToastLength.Short)!.Show();
     }
 
     /// <summary>A blank tab nothing has been loaded in yet.</summary>
