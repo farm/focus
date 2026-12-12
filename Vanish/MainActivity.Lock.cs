@@ -34,6 +34,9 @@ public partial class MainActivity
         lockText = FindViewById<TextView>(Resource.Id.lock_text)!;
         lockButton = FindViewById<TextView>(Resource.Id.lock_button)!;
         lockButton.Click += (_, _) => Authenticate();
+        // The cover takes focus only to keep keys from the page: no grey focus highlight over it.
+        if (OperatingSystem.IsAndroidVersionAtLeast(26))
+            lockScreen.DefaultFocusHighlightEnabled = false;
         lockScreen.LayoutChange += (_, _) => PlaceLockButton();
         FindViewById(Resource.Id.lock_message)!.LayoutChange += (_, _) => PlaceLockButton(); // e.g. an error text
     }
@@ -79,7 +82,44 @@ public partial class MainActivity
         HideHistory();
         lockText.SetText(Resource.String.lock_text);
         lockScreen.Visibility = ViewStates.Visible;
+        HideBehindLock(true);
         lockScreen.RequestFocus(); // keys must not reach the hidden address bar or page
+    }
+
+    /// <summary>What each view under the cover had before the lock: accessibility, visibility.</summary>
+    readonly List<(View View, ImportantForAccessibility Important, ViewStates Visibility)> hiddenByLock = new();
+
+    /// <summary>
+    /// The cover only hides the app from the eye: the page, its address and the tab list would
+    /// stay in the accessibility tree, where screen readers and any app with accessibility
+    /// access could read them. Marking them unimportant isn't enough (a service can ask for
+    /// unimportant views too), so while locked everything but the cover is also invisible.
+    /// </summary>
+    void HideBehindLock(bool hide)
+    {
+        if (!hide)
+        {
+            foreach (var (view, important, visibility) in hiddenByLock)
+            {
+                view.ImportantForAccessibility = important;
+                if (view.Visibility == ViewStates.Invisible)
+                    view.Visibility = visibility; // unless something else changed it meanwhile
+            }
+            hiddenByLock.Clear();
+            return;
+        }
+        if (hiddenByLock.Count > 0 || lockScreen.Parent is not ViewGroup root)
+            return; // already hidden
+        var under = Enumerable.Range(0, root.ChildCount).Select(i => root.GetChildAt(i)).OfType<View>()
+            .Where(child => child != lockScreen)
+            .Append(fullscreenView); // fullscreen video sits on the window's decor view, above the cover
+        foreach (var view in under.OfType<View>())
+        {
+            hiddenByLock.Add((view, view.ImportantForAccessibility, view.Visibility));
+            view.ImportantForAccessibility = ImportantForAccessibility.NoHideDescendants;
+            if (view.Visibility == ViewStates.Visible)
+                view.Visibility = ViewStates.Invisible;
+        }
     }
 
     void Unlock()
@@ -87,6 +127,7 @@ public partial class MainActivity
         locked = false;
         authenticating = false;
         lockScreen.Visibility = ViewStates.Gone;
+        HideBehindLock(false);
         Current?.View.OnResume();
         Current?.View.ResumeTimers();
         if (Current is { } tab && IsUnused(tab) && !TabScreenVisible)
