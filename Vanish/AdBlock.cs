@@ -72,7 +72,7 @@ static class AdBlocker
                 continue;
             list.Hit();
 #if DEBUG
-            Android.Util.Log.Debug(Tag, $"Blocked {url} by {list.Name}: {filter.Text}");
+            Android.Util.Log.Debug(Tag, $"Blocked {type} {url} by {list.Name}: {filter.Text}");
 #endif
             return new WebResourceResponse("text/plain", "utf-8", new MemoryStream(Array.Empty<byte>()));
         }
@@ -153,7 +153,7 @@ static class AdBlocker
     static RequestType TypeOf(IWebResourceRequest request, string url)
     {
         string? dest = null, accept = null;
-        var ping = false;
+        bool ping = false, preflight = false, contentType = false;
         if (request.RequestHeaders is { } headers)
         {
             foreach (var (key, value) in headers)
@@ -164,11 +164,21 @@ static class AdBlocker
                     accept = value;
                 else if (key.Equals("Ping-From", StringComparison.OrdinalIgnoreCase) || key.Equals("Ping-To", StringComparison.OrdinalIgnoreCase))
                     ping = true;
+                else if (key.Equals("Access-Control-Request-Method", StringComparison.OrdinalIgnoreCase))
+                    preflight = true;
+                else if (key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                    contentType = true;
             }
         }
 
         if (url.StartsWith("ws", StringComparison.OrdinalIgnoreCase))
             return RequestType.WebSocket;
+        // WebView doesn't always pass Sec-Fetch-Dest on. Without it, a CORS preflight (OPTIONS), a
+        // request that sets its own Content-Type, or one for a .json file can only be a script's
+        // fetch() or XMLHttpRequest. Taking those for any type let ||brightline.tv^$~xmlhttprequest
+        // block CNN's player config, and the player asked again hundreds of times a second.
+        if (preflight)
+            return RequestType.Xhr;
 
         switch (dest)
         {
@@ -182,7 +192,9 @@ static class AdBlocker
             // fetch(), XMLHttpRequest and pings all say "empty", and only a hyperlink ping says it
             // is one (Ping-From / Ping-To). Taking every fetch for a possible ping let $ping rules
             // block ordinary requests, such as the AWS WAF check IMDb needs before it shows anything.
-            case "empty": return ping ? RequestType.Ping : RequestType.Xhr | RequestType.Other;
+            // The rest are xmlhttprequest only, as uBlock Origin types them, so rules that spare
+            // scripts' requests ($~xmlhttprequest) spare them here too.
+            case "empty": return ping ? RequestType.Ping : RequestType.Xhr;
         }
 
         if (accept is not null)
@@ -194,6 +206,8 @@ static class AdBlocker
             if (accept.StartsWith("text/html", StringComparison.Ordinal))
                 return RequestType.Subdocument;
         }
+        if (contentType && dest is null)
+            return RequestType.Xhr;
 
         var path = request.Url?.Path ?? "";
         var dot = path.LastIndexOf('.');
@@ -201,6 +215,7 @@ static class AdBlocker
         return ext switch
         {
             "js" or "mjs" => RequestType.Script,
+            "json" => RequestType.Xhr,
             "css" => RequestType.Stylesheet,
             "png" or "jpg" or "jpeg" or "gif" or "webp" or "avif" or "svg" or "ico" or "bmp" => RequestType.Image,
             "woff" or "woff2" or "ttf" or "otf" or "eot" => RequestType.Font,
