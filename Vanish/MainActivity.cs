@@ -250,7 +250,7 @@ public partial class MainActivity : Activity, ITabHost
         progress.ProgressBackgroundTintList = ColorStateList.ValueOf(new Color(chrome));
 
         foreach (var tab in tabs)
-            tab.View.SetBackgroundColor(new Color(page));
+            tab.PaintBackground(new Color(page));
 
         var light = !IsNight;
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
@@ -406,7 +406,7 @@ public partial class MainActivity : Activity, ITabHost
     BrowserTab CreateTab(BrowserTab? opener)
     {
         var tab = new BrowserTab(this, this) { Opener = opener };
-        tab.View.SetBackgroundColor(new Color(GetColor(Resource.Color.page_background)));
+        tab.PaintBackground(new Color(GetColor(Resource.Color.page_background)));
         RegisterForContextMenu(tab.View); // long-press menu on links/images
         return tab;
     }

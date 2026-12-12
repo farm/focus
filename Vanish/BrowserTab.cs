@@ -56,6 +56,25 @@ sealed class BrowserTab
 
     public WebView View { get; }
 
+    /// <summary>
+    /// True once a page has been shown. Until then the tab has the theme's page colour, so a new
+    /// tab doesn't flash white in dark theme; after, white, the colour every browser gives a page
+    /// that sets no background of its own. In dark theme some sites (BBC) set only their text
+    /// colour, which was unreadable on the dark colour. Sites with a dark theme paint over it.
+    /// </summary>
+    public bool ShowsPage { get; private set; }
+
+    /// <summary>The colour behind this tab's page: see <see cref="ShowsPage"/>.</summary>
+    public void PaintBackground(Color themePage) => View.SetBackgroundColor(ShowsPage ? Color.White : themePage);
+
+    internal void PageShown()
+    {
+        if (ShowsPage)
+            return;
+        ShowsPage = true;
+        View.SetBackgroundColor(Color.White);
+    }
+
     /// <summary>The tab that opened this one via a link/window.open, if any.</summary>
     public BrowserTab? Opener { get; set; }
 
@@ -247,6 +266,8 @@ sealed class TabWebViewClient : WebViewClient
 
     public override void OnPageCommitVisible(WebView? view, string? url)
     {
+        if (url is not null && !url.StartsWith("about:", StringComparison.OrdinalIgnoreCase))
+            tab.PageShown();
         if (view is not null)
             AdBlocker.HideElements(view, url); // the new document exists, before it is first drawn
     }
