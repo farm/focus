@@ -258,7 +258,7 @@
                 </LinearLayout>
 
                 <TextView
-                    android:id="@+id/settings_header_startup"
+                    android:id="@+id/settings_header_security"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
@@ -266,7 +266,7 @@
                     android:paddingTop="28dp"
                     android:paddingEnd="20dp"
                     android:paddingBottom="4dp"
-                    android:text="@string/settings_section_startup"
+                    android:text="@string/settings_section_security"
                     android:textSize="14sp" />
 
                 <LinearLayout

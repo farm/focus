@@ -34,7 +34,7 @@ public partial class MainActivity
         AppSettings.Load(this);
         settingsScreen = FindViewById(Resource.Id.settings_screen)!;
         settingsTitle = FindViewById<TextView>(Resource.Id.settings_title)!;
-        settingsHeaders = new[] { Resource.Id.settings_header_appearance, Resource.Id.settings_header_startup, Resource.Id.settings_header_privacy }
+        settingsHeaders = new[] { Resource.Id.settings_header_appearance, Resource.Id.settings_header_security, Resource.Id.settings_header_privacy }
             .Select(id => FindViewById<TextView>(id)!).ToArray();
         lockTitle = FindViewById<TextView>(Resource.Id.setting_lock_title)!;
         lockSummary = FindViewById<TextView>(Resource.Id.setting_lock_summary)!;
