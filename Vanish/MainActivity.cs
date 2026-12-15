@@ -40,7 +40,6 @@ public partial class MainActivity : Activity, ITabHost
     ProgressBar progress = null!;
     TextView tabButton = null!;
     EditText address = null!;
-    GestureDetector swipeDetector = null!;
 
     View? fullscreenView;
     WebChromeClient.ICustomViewCallback? fullscreenCallback;
@@ -68,6 +67,7 @@ public partial class MainActivity : Activity, ITabHost
 
         SetUpWindow();
         SetUpAddressBar();
+        SetUpTabSwipe();
         SetUpTabScreen();
         SetUpUndo();
         SetUpHistory();
@@ -318,25 +318,7 @@ public partial class MainActivity : Activity, ITabHost
                 UpdateAddressText();
             }
         };
-
-        // Swipe left/right on the address bar to switch tabs. Only while not editing,
-        // so text selection/cursor dragging keep working when the field has focus.
-        swipeDetector = new GestureDetector(this, new SwipeListener(this, SwipeTabs));
-        address.Touch += (_, e) =>
-        {
-            var ev = e.Event!;
-            if (!address.HasFocus && swipeDetector.OnTouchEvent(ev) && ev.Action == MotionEventActions.Up)
-            {
-                // Consumed as a swipe: cancel the touch so the field doesn't also take focus.
-                var cancel = MotionEvent.Obtain(ev)!;
-                cancel.Action = MotionEventActions.Cancel;
-                address.OnTouchEvent(cancel);
-                cancel.Recycle();
-                e.Handled = true;
-                return;
-            }
-            e.Handled = false;
-        };
+        // Taps and swipes on the bar: MainActivity.TabSwipe.cs.
     }
 
     void Navigate(string? input)
@@ -468,7 +450,10 @@ public partial class MainActivity : Activity, ITabHost
         if (undoable && !IsUnused(tab))
             RememberClosed(tab, index, wasCurrent, parked);
         else
+        {
+            ForgetSnapshot(tab);
             tab.Destroy();
+        }
         if (tab.Pinned)
             SaveKept(); // closing a kept tab stops keeping it (unless Back parked it)
 
@@ -507,6 +492,9 @@ public partial class MainActivity : Activity, ITabHost
         else if (lastViewed == tabs[index])
             lastViewed = null;
 
+        if (previous is not null && previous != tabs[index])
+            TakeSnapshot(previous); // for swiping back to it
+
         var editing = address.HasFocus;
         ParkFocus();
         webContainer.RemoveAllViews();
@@ -531,42 +519,11 @@ public partial class MainActivity : Activity, ITabHost
             webContainer.RequestFocus();
     }
 
-    void SwipeTabs(int direction)
+    /// <summary>Switch to the tab at <paramref name="index"/> (from the tab list; swipes: MainActivity.TabSwipe.cs).</summary>
+    void SwitchTo(int index)
     {
-        var target = current + direction;
-        if (target < 0 || target >= tabs.Count)
-        {
-            // Nothing there: a small nudge so the gesture still feels acknowledged.
-            var nudge = -direction * 24 * Resources!.DisplayMetrics!.Density;
-            webContainer.Animate()!.TranslationX(nudge).SetDuration(90)
-                .WithEndAction(new Java.Lang.Runnable(() => webContainer.Animate()!.TranslationX(0).SetDuration(120).Start()))!
-                .Start();
-            return;
-        }
-        SwitchTo(target, direction);
-    }
-
-    /// <summary>Switch tabs, sliding the page in the swipe direction (+1 = next, -1 = previous, 0 = no animation).</summary>
-    void SwitchTo(int index, int direction)
-    {
-        if (index == current)
-            return;
-        var width = webContainer.Width;
-        if (direction == 0 || width == 0)
-        {
+        if (index != current)
             ShowTab(index);
-            return;
-        }
-
-        webContainer.Animate()!.Cancel();
-        webContainer.Animate()!.TranslationX(-direction * width).SetDuration(110)
-            .WithEndAction(new Java.Lang.Runnable(() =>
-            {
-                ShowTab(index);
-                webContainer.TranslationX = direction * width;
-                webContainer.Animate()!.TranslationX(0).SetDuration(150).Start();
-            }))!
-            .Start();
     }
 
     int shownTabCount = -1;
@@ -704,6 +661,7 @@ public partial class MainActivity : Activity, ITabHost
         var url = tab.Url;
         var wasCurrent = index == current;
         ParkFocus();
+        ForgetSnapshot(tab);
         tab.Destroy();
 
         var replacement = CreateTab(tab.Opener);

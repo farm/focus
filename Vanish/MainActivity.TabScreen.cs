@@ -51,7 +51,7 @@ public partial class MainActivity
         {
             HideTabScreen();
             if (e.Position != current)
-                SwitchTo(e.Position, 0);
+                SwitchTo(e.Position);
         };
 
         // Whatever is typed in the tab screen's field opens in a new tab, or in a blank
@@ -69,7 +69,7 @@ public partial class MainActivity
                 OpenTab(url, focusAddress: false);
                 return;
             }
-            SwitchTo(blank, 0);
+            SwitchTo(blank);
             tabs[blank].Load(url);
             UpdateAddressText();
         });
@@ -204,6 +204,8 @@ public partial class MainActivity
 
     void ShowTabScreen()
     {
+        if (Current is { } shown)
+            TakeSnapshot(shown); // while it is still on screen, for swiping back to it
         address.ClearFocus();
         HideKeyboard();
         RefreshTabScreen();

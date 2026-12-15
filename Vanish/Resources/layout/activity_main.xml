@@ -12,7 +12,9 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <!-- The page, plus (added in code) the neighbouring tabs' snapshots while the address bar is swiped. -->
         <FrameLayout
+            android:id="@+id/web_frame"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">

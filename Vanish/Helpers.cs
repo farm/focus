@@ -7,36 +7,6 @@ using Android.Widget;
 
 namespace Vanish;
 
-/// <summary>Detects a horizontal fling. Reports +1 for "next" (finger moves right-to-left) and -1 for "previous".</summary>
-sealed class SwipeListener : GestureDetector.SimpleOnGestureListener
-{
-    readonly Action<int> onSwipe;
-    readonly float minDistance;
-    readonly float minVelocity;
-
-    public SwipeListener(Context context, Action<int> onSwipe)
-    {
-        this.onSwipe = onSwipe;
-        var density = context.Resources!.DisplayMetrics!.Density;
-        minDistance = 48 * density;
-        minVelocity = 300 * density;
-    }
-
-    public override bool OnDown(MotionEvent e) => true;
-
-    public override bool OnFling(MotionEvent? e1, MotionEvent e2, float velocityX, float velocityY)
-    {
-        if (e1 is null)
-            return false;
-        var dx = e2.GetX() - e1.GetX();
-        var dy = e2.GetY() - e1.GetY();
-        if (Math.Abs(dx) < minDistance || Math.Abs(dx) < Math.Abs(dy) * 1.5f || Math.Abs(velocityX) < minVelocity)
-            return false;
-        onSwipe(dx < 0 ? 1 : -1);
-        return true;
-    }
-}
-
 /// <summary>Rows of the full-screen tab list: favicon, title over address, close button.</summary>
 sealed class TabListAdapter : BaseAdapter<BrowserTab>
 {

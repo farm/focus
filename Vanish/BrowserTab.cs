@@ -83,6 +83,9 @@ sealed class BrowserTab
     /// <summary>The page's favicon, once WebView has delivered it (for a kept tab not loaded yet, the one saved last session).</summary>
     public Bitmap? Favicon { get; internal set; }
 
+    /// <summary>What the page looked like when last left (half size, in memory only), for the address bar swipe.</summary>
+    public Bitmap? Snapshot { get; set; }
+
     /// <summary>Current URL, or empty for a blank tab.</summary>
     public string Url => url;
 
