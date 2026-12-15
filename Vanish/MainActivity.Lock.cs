@@ -130,8 +130,10 @@ public partial class MainActivity
         HideBehindLock(false);
         Current?.View.OnResume();
         Current?.View.ResumeTimers();
-        if (Current is { } tab && IsUnused(tab) && !TabScreenVisible)
-            ShowKeyboard(); // a fresh tab is waiting for an address
+        // A fresh tab is waiting for an address, unless the browser is behind one of its own
+        // full-screen pages (the tab list, Settings, History), where the keyboard has no place.
+        if (Current is { } tab && IsUnused(tab) && !TabScreenVisible && !SettingsVisible && !HistoryVisible)
+            ShowKeyboard();
         else
             webContainer.RequestFocus();
     }
