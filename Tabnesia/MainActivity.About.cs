@@ -26,8 +26,6 @@ public partial class MainActivity
             "MIT", "https://github.com/dotnet/android/blob/main/LICENSE.TXT"),
         new(Resource.String.about_component_easylist, Resource.String.about_component_easylist_what,
             "GPLv3 or CC BY-SA 3.0", "https://easylist.to/pages/licence.html"),
-        new(Resource.String.about_component_ghost, Resource.String.about_component_ghost_what,
-            "CC BY 3.0", "https://thenounproject.com/icon/ghost-215178/"),
         new(Resource.String.about_component_webview, Resource.String.about_component_webview_what,
             "BSD and others", "https://chromium.googlesource.com/chromium/src/+/main/LICENSE"),
     };

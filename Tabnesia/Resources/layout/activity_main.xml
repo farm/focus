@@ -788,7 +788,7 @@
                 android:layout_width="160dp"
                 android:layout_height="160dp"
                 android:importantForAccessibility="no"
-                android:src="@mipmap/appicon_foreground" />
+                android:src="@drawable/appicon_foreground" />
 
             <TextView
                 android:id="@+id/lock_text"

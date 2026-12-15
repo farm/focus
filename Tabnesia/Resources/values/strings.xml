@@ -114,8 +114,6 @@
     <string name="about_component_dotnet_what">The runtime and libraries Tabnesia is built on, by the .NET Foundation and Microsoft</string>
     <string name="about_component_easylist">EasyList, EasyPrivacy and the EasyList Cookie List</string>
     <string name="about_component_easylist_what">The ad, tracker and cookie banner filters, by the EasyList authors (cookie list by Fanboy)</string>
-    <string name="about_component_ghost">Ghost icon</string>
-    <string name="about_component_ghost_what">The app icon and splash screen, by diavd from the Noun Project</string>
     <string name="about_component_webview">Android System WebView</string>
     <string name="about_component_webview_what">Shows the web pages. It\'s part of your phone, based on Chromium, and updated through Google Play</string>
 </resources>
