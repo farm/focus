@@ -1,7 +1,7 @@
 using Android.Content;
 using Android.Webkit;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// Removes every trace of browsing: WebView profile data on disk, caches,
@@ -95,7 +95,7 @@ static class DataWiper
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Could not delete {path}: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Could not delete {path}: {ex.Message}");
         }
     }
 }

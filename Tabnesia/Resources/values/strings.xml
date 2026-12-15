@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Vanish</string>
+    <string name="app_name">Tabnesia</string>
     <string name="address_hint">Search or enter address</string>
     <string name="new_tab">New tab</string>
     <string name="new_tab_address_hint">Search or open in a new tab</string>
@@ -47,7 +47,7 @@
     <string name="history">History</string>
     <string name="lock_text">Unlock to continue</string>
     <string name="unlock">Unlock</string>
-    <string name="unlock_title">Unlock Vanish</string>
+    <string name="unlock_title">Unlock Tabnesia</string>
     <string name="cancel">Cancel</string>
     <string name="history_empty">Nothing here yet</string>
     <string name="settings">Settings</string>
@@ -86,32 +86,32 @@
          The description mirrors the Google Play listing (store/listing.md) and the privacy
          section the published policy (store/privacy-policy.md): change them together. -->
     <string name="settings_section_about">About</string>
-    <string name="setting_about">About Vanish</string>
+    <string name="setting_about">About Tabnesia</string>
     <string name="setting_about_summary">Version %1$s · privacy policy, source code and licenses</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_tagline">Open. Browse. Clear. Repeat.</string>
-    <string name="about_description">Vanish is a private browser with no memory. Every time you close it, it wipes your cookies, cache, site data, logins and history, unless you say otherwise.\n\nFound something you want to come back to? Pin it, and the tab will be there the next time you open the app, history included.</string>
+    <string name="about_description">Tabnesia is a private browser with no memory. Every time you close it, it wipes your cookies, cache, site data, logins and history, unless you say otherwise.\n\nFound something you want to come back to? Pin it, and the tab will be there the next time you open the app, history included.</string>
     <string name="about_features">• Built-in blockers you can switch on or off: ads (EasyList), trackers (EasyPrivacy) and cookie banners (the EasyList Cookie List)\n• A fingerprint or screen lock for your open tabs\n• No account, no login, no ads and no analytics</string>
 
     <string name="about_privacy">Privacy policy</string>
-    <string name="about_privacy_collect">Vanish collects nothing. It has no account, no analytics, no crash reporting and no ads, and it never sends information about you or how you use it to its developer or anyone else.</string>
-    <string name="about_privacy_phone">While you browse, websites store cookies, cache and other data on your phone, as in any browser. Vanish deletes all of it when you close the app, or the next time it starts if Android closed it first.\n\nVanish keeps only these, on your phone and nowhere else: tabs you pin (each one\'s address, page title, back/forward history and site icons), your settings, and the filter lists with how many items each has blocked. Uninstalling Vanish removes them, and Android backup is off for Vanish, so none of it is copied to your Google account or another device.</string>
-    <string name="about_privacy_others">Websites you visit receive your requests, as with any browser. Text you type in the address bar that isn\'t a web address is searched with Google. When you tap Update in Settings, Vanish downloads that filter list from its publisher (easylist.to or fanboy.co.nz) and sends nothing about you with it.\n\nThe lock uses Android\'s own fingerprint or screen lock check: Vanish never sees your fingerprint or PIN. Vanish asks only for internet access and the fingerprint permission, never for location, camera, microphone, contacts or files.</string>
+    <string name="about_privacy_collect">Tabnesia collects nothing. It has no account, no analytics, no crash reporting and no ads, and it never sends information about you or how you use it to its developer or anyone else.</string>
+    <string name="about_privacy_phone">While you browse, websites store cookies, cache and other data on your phone, as in any browser. Tabnesia deletes all of it when you close the app, or the next time it starts if Android closed it first.\n\nTabnesia keeps only these, on your phone and nowhere else: tabs you pin (each one\'s address, page title, back/forward history and site icons), your settings, and the filter lists with how many items each has blocked. Uninstalling Tabnesia removes them, and Android backup is off for Tabnesia, so none of it is copied to your Google account or another device.</string>
+    <string name="about_privacy_others">Websites you visit receive your requests, as with any browser. Text you type in the address bar that isn\'t a web address is searched with Google. When you tap Update in Settings, Tabnesia downloads that filter list from its publisher (easylist.to or fanboy.co.nz) and sends nothing about you with it.\n\nThe lock uses Android\'s own fingerprint or screen lock check: Tabnesia never sees your fingerprint or PIN. Tabnesia asks only for internet access and the fingerprint permission, never for location, camera, microphone, contacts or files.</string>
     <string name="about_privacy_link">Read the full privacy policy</string>
 
     <string name="about_source">Source code</string>
-    <string name="about_source_text">Vanish is open source. Read the code, report a problem or suggest a change on GitHub.</string>
+    <string name="about_source_text">Tabnesia is open source. Read the code, report a problem or suggest a change on GitHub.</string>
     <string name="about_source_link">github.com/farm/focus</string>
     <string name="about_issues_link">Report a problem</string>
 
     <string name="about_license">License</string>
-    <string name="about_license_text">Vanish\'s own code is free software under the WTFPL, version 2: you may copy, change and share it however you like.</string>
+    <string name="about_license_text">Tabnesia\'s own code is free software under the WTFPL, version 2: you may copy, change and share it however you like.</string>
     <string name="about_license_link">Read the license</string>
 
     <string name="about_components">Open source components</string>
     <string name="about_component_license">%1$s · %2$s</string>
     <string name="about_component_dotnet">.NET and .NET for Android</string>
-    <string name="about_component_dotnet_what">The runtime and libraries Vanish is built on, by the .NET Foundation and Microsoft</string>
+    <string name="about_component_dotnet_what">The runtime and libraries Tabnesia is built on, by the .NET Foundation and Microsoft</string>
     <string name="about_component_easylist">EasyList, EasyPrivacy and the EasyList Cookie List</string>
     <string name="about_component_easylist_what">The ad, tracker and cookie banner filters, by the EasyList authors (cookie list by Fanboy)</string>
     <string name="about_component_ghost">Ghost icon</string>

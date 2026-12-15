@@ -7,7 +7,7 @@ using Android.Hardware.Biometrics;
 using Android.Views;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 // App lock: whenever there are tabs to hide (kept tabs at launch, or any used tab when the
 // app comes back from the background), a cover hides everything until the user passes the
@@ -205,7 +205,7 @@ public partial class MainActivity
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Biometric prompt failed: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Biometric prompt failed: {ex.Message}");
             authenticating = false;
             ShowDeviceCredential();
         }
@@ -261,14 +261,14 @@ public partial class MainActivity
 
         public override void OnAuthenticationSucceeded(BiometricPrompt.AuthenticationResult? result)
         {
-            Android.Util.Log.Info("Vanish", "Unlock: authenticated");
+            Android.Util.Log.Info("Tabnesia", "Unlock: authenticated");
             activity.Unlock();
         }
 
         // Cancelled, too many attempts, etc.: stay locked; the Unlock button tries again.
         public override void OnAuthenticationError(BiometricErrorCode errorCode, Java.Lang.ICharSequence? errString)
         {
-            Android.Util.Log.Info("Vanish", $"Unlock: prompt ended ({errorCode})");
+            Android.Util.Log.Info("Tabnesia", $"Unlock: prompt ended ({errorCode})");
             activity.authenticating = false;
             if (errorCode is not (BiometricErrorCode.Canceled or BiometricErrorCode.UserCanceled) &&
                 errString is not null)

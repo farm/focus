@@ -3,7 +3,7 @@ using Android.Runtime;
 using Android.Views;
 using Android.Webkit;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// A WebView that reports pulls past the top of the page, for pull-to-refresh. A pull starts

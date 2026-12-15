@@ -6,7 +6,7 @@ using Android.Views;
 using Android.Views.Animations;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 // Pull-to-refresh: drag a page down past its top and a refresh icon slides in, turning as it
 // comes. Once it is all the way out (it changes colour, with a tick of haptics), letting go

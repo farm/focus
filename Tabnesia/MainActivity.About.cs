@@ -5,9 +5,9 @@ using Android.Util;
 using Android.Views;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
-// The About page, opened from the last row of Settings: what Vanish is (as on its Google Play
+// The About page, opened from the last row of Settings: what Tabnesia is (as on its Google Play
 // listing), its privacy policy, source code, license, and the open source parts it is made of.
 // Links open in a new tab. Back returns to Settings.
 public partial class MainActivity
@@ -17,7 +17,7 @@ public partial class MainActivity
     const string PrivacyPolicyUrl = RepoUrl + "/blob/main/store/privacy-policy.md";
     const string LicenseUrl = RepoUrl + "/blob/main/LICENSE";
 
-    /// <summary>A part Vanish is built from or ships: name, what it does, its license and where that is.</summary>
+    /// <summary>A part Tabnesia is built from or ships: name, what it does, its license and where that is.</summary>
     record Component(int Name, int What, string License, string LicenseUrl);
 
     static readonly Component[] Components =
@@ -40,7 +40,7 @@ public partial class MainActivity
 
     bool AboutVisible => aboutScreen.Visibility == ViewStates.Visible;
 
-    /// <summary>This build's version, e.g. 2026.12.12.83, or 2026.12.12.83-dev for a Debug build (Vanish.csproj).</summary>
+    /// <summary>This build's version, e.g. 2026.12.12.83, or 2026.12.12.83-dev for a Debug build (Tabnesia.csproj).</summary>
     static string AppVersion =>
         typeof(MainActivity).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion

@@ -4,7 +4,7 @@ using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// Shows in the address bar whether the tab is kept: the field takes the tint a kept tab's

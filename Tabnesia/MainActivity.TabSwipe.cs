@@ -5,7 +5,7 @@ using Android.Views.Animations;
 using Android.Views.InputMethods;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// The address bar, while not being edited, takes every touch itself: a tap on the favicon keeps
@@ -212,7 +212,7 @@ public partial class MainActivity
                      (Math.Abs(dragX) > width * SwitchFraction || flung);
         var target = commit ? -direction * width : 0f;
 #if DEBUG
-        Android.Util.Log.Debug("Vanish", $"Swipe ended at {dragX:0} of {width}, velocity {velocityX:0} (fling {minFling:0}): " +
+        Android.Util.Log.Debug("Tabnesia", $"Swipe ended at {dragX:0} of {width}, velocity {velocityX:0} (fling {minFling:0}): " +
             (commit ? $"to tab {current + direction}" : "back"));
 #endif
 
@@ -299,7 +299,7 @@ public partial class MainActivity
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Snapshot failed: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Snapshot failed: {ex.Message}");
         }
     }
 

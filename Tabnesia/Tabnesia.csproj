@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationId>app.tabnesia.browser</ApplicationId>
+    <!--
+      Enables trim analyzers and full trimming during Release mode.
+      To learn more, see: https://learn.microsoft.com/dotnet/core/deploying/trimming/trimming-options#trimming-granularity
+    -->
+    <TrimMode>full</TrimMode>
+  </PropertyGroup>
+
+  <!--
+    Versions come from one UTC timestamp, TabnesiaBuildTime ("yyyy-MM-dd HH:mm"): the time of
+    the build. To build a given version: dotnet publish -p:TabnesiaBuildTime="2026-12-11 22:00"
+
+    versionCode = minutes since 2026-01-01. Google Play needs every upload's versionCode
+    higher than the last one. A clock can't go backwards the way a commit count can after
+    a squash, it needs no file in git to bump, and it stays far below Play's limit
+    (2,100,000,000) for millennia.
+
+    The version (Android's versionName, and the assembly and file versions) is
+    year.month.day.minute-of-day, e.g. 2026.12.11.1338: the same minute as the
+    versionCode, always increasing, and each part fits the 65535 limit of assembly versions.
+
+    Debug builds show that they are: the version people see (versionName, and the
+    informational version the About line reads) ends in "-dev", e.g. 2026.12.11.1338-dev.
+    The assembly and file versions stay plain numbers, as they must.
+  -->
+  <PropertyGroup>
+    <TabnesiaBuildTime Condition="'$(TabnesiaBuildTime)' == ''">$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm'))</TabnesiaBuildTime>
+    <ApplicationVersion>$([System.Math]::Floor($([System.DateTime]::Parse('$(TabnesiaBuildTime)').Subtract($([System.DateTime]::Parse('2026-01-01'))).TotalMinutes)))</ApplicationVersion>
+    <_TabnesiaMinute>$([System.Math]::Floor($([System.DateTime]::Parse('$(TabnesiaBuildTime)').TimeOfDay.TotalMinutes)))</_TabnesiaMinute>
+    <_TabnesiaVersion>$([System.DateTime]::Parse('$(TabnesiaBuildTime)').ToString('yyyy.M.d')).$(_TabnesiaMinute)</_TabnesiaVersion>
+    <_TabnesiaSuffix Condition="'$(Configuration)' != 'Release'">-dev</_TabnesiaSuffix>
+    <ApplicationDisplayVersion>$(_TabnesiaVersion)$(_TabnesiaSuffix)</ApplicationDisplayVersion>
+    <Version>$(_TabnesiaVersion)</Version>
+    <InformationalVersion>$(ApplicationDisplayVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AssemblyVersion>$(_TabnesiaVersion)</AssemblyVersion>
+    <FileVersion>$(_TabnesiaVersion)</FileVersion>
+  </PropertyGroup>
+
+  <!--
+    Release builds are signed with the Google Play upload key, kept outside the repo in
+    TabnesiaSecretDir (by default .secret three folders above this project, beside the
+    checkout: C:\dev\.secret for C:\dev\claude\focus): tabnesia-upload.keystore, and its
+    password alone in tabnesia-upload.pass. Google re-signs the app for users with its own key.
+    Without the keystore, Release builds fall back to the debug key, which Play rejects.
+  -->
+  <PropertyGroup>
+    <TabnesiaSecretDir Condition="'$(TabnesiaSecretDir)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)..\..\..\.secret'))</TabnesiaSecretDir>
+    <_TabnesiaUploadKey>$(TabnesiaSecretDir)\tabnesia-upload.keystore</_TabnesiaUploadKey>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and Exists('$(_TabnesiaUploadKey)')">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(_TabnesiaUploadKey)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>tabnesia-upload</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>file:$(TabnesiaSecretDir)\tabnesia-upload.pass</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>file:$(TabnesiaSecretDir)\tabnesia-upload.pass</AndroidSigningKeyPass>
+  </PropertyGroup>
+  <Target Name="_TabnesiaWarnUnsigned" BeforeTargets="Build" Condition="'$(Configuration)' == 'Release' and !Exists('$(_TabnesiaUploadKey)')">
+    <Warning Text="No upload key at $(_TabnesiaUploadKey): this Release build is signed with the debug key, which Google Play rejects." />
+  </Target>
+</Project>

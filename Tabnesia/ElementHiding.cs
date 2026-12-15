@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// The list's element hiding rules ("##selector", "site.com##selector", "site.com#@#selector"

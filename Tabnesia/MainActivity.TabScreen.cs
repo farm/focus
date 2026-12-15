@@ -5,7 +5,7 @@ using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 // Full-screen list of open tabs, shown over the browser from the tab button.
 public partial class MainActivity

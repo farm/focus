@@ -3,7 +3,7 @@ using Android.Graphics;
 using Android.Views;
 using Android.Webkit;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>What a tab needs from the activity hosting it.</summary>
 interface ITabHost

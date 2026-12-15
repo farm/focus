@@ -3,7 +3,7 @@ using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 // "Closed <tab> · Undo": a bar above the bottom bar for a few seconds after a tab closes.
 // The closed tab's WebView is kept alive (paused, off-screen) until then, so Undo brings

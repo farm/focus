@@ -6,7 +6,7 @@ using Android.Views;
 using Android.Webkit;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 // The "..." menu next to the tab button, and the History page it opens: the current tab's
 // back/forward list, newest first. Tapping an entry jumps there within the tab's history.

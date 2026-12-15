@@ -2,7 +2,7 @@ using Android.Content;
 using Android.OS;
 using Android.Webkit;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// A kept tab as stored between launches: address, title, its WebView history, and the
@@ -11,7 +11,7 @@ namespace Vanish;
 sealed record KeptEntry(string Url, string Title, string? History, IReadOnlyDictionary<string, string>? Icons = null);
 
 /// <summary>
-/// The one thing Vanish keeps between launches: each tab the user marked as permanent,
+/// The one thing Tabnesia keeps between launches: each tab the user marked as permanent,
 /// one "url\ttitle\thistory\ticons\ticon-urls" per line. History is the WebView's saved
 /// back/forward list (base64); icons are the distinct favicons of the pages in it (base64
 /// PNGs, space-separated) and icon-urls says which page uses which ("index:url", space-
@@ -49,7 +49,7 @@ static class PinnedTabs
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Could not read pinned tabs: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Could not read pinned tabs: {ex.Message}");
         }
         lastSaved = Serialize(result);
         return result;
@@ -84,7 +84,7 @@ static class PinnedTabs
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Could not save pinned tabs: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Could not save pinned tabs: {ex.Message}");
         }
     }
 
@@ -155,7 +155,7 @@ static class TabHistory
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Could not save tab history: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Could not save tab history: {ex.Message}");
             return null;
         }
     }
@@ -182,7 +182,7 @@ static class TabHistory
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Could not restore tab history: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Could not restore tab history: {ex.Message}");
             return false;
         }
     }
@@ -213,7 +213,7 @@ static class FaviconData
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Could not save a favicon: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Could not save a favicon: {ex.Message}");
             return null;
         }
     }

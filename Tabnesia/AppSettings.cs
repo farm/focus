@@ -1,6 +1,6 @@
 using Android.Content;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// The user's settings, one "key=value" per line (file name: AppEnvironment). Like the kept-tab
@@ -75,7 +75,7 @@ static class AppSettings
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Could not read settings: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Could not read settings: {ex.Message}");
         }
     }
 
@@ -94,7 +94,7 @@ static class AppSettings
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Could not save settings: {ex.Message}");
+            Android.Util.Log.Warn("Tabnesia", $"Could not save settings: {ex.Message}");
         }
     }
 }

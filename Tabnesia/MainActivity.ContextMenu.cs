@@ -4,7 +4,7 @@ using Android.Views;
 using Android.Webkit;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 // Long-press menu for links, images, email addresses and phone numbers in a page.
 public partial class MainActivity

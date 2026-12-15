@@ -1,11 +1,11 @@
 using Android.Runtime;
 
-namespace Vanish;
+namespace Tabnesia;
 
 [Application]
-public class VanishApp : Application
+public class TabnesiaApp : Application
 {
-    public VanishApp(IntPtr handle, JniHandleOwnership transfer) : base(handle, transfer) { }
+    public TabnesiaApp(IntPtr handle, JniHandleOwnership transfer) : base(handle, transfer) { }
 
     public override void OnCreate()
     {

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using Android.Content;
 using Android.Webkit;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>What a request fetches, as filter options name it. A request whose type can't be
 /// told for sure carries every type it might be.</summary>
@@ -36,7 +36,7 @@ enum RequestType
 /// </summary>
 static class AdBlocker
 {
-    const string Tag = "Vanish";
+    const string Tag = "Tabnesia";
 
     public static readonly FilterList Ads = new("EasyList", "ads", "easylist.txt", "https://easylist.to/easylist/easylist.txt");
     public static readonly FilterList Trackers = new("EasyPrivacy", "trackers", "easyprivacy.txt", "https://easylist.to/easylist/easyprivacy.txt");
@@ -236,7 +236,7 @@ static class AdBlocker
 /// </summary>
 sealed class FilterList
 {
-    const string Tag = "Vanish";
+    const string Tag = "Tabnesia";
     /// <summary>Fewer rules than this (network and element hiding) after an update means a broken download, not a list.</summary>
     const int MinRules = 10_000;
 

@@ -1,6 +1,6 @@
 using Android.Content;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// Whether this run is a scripted test session, decided once at app start. Test sessions
@@ -8,8 +8,8 @@ namespace Vanish;
 /// files, so tests start from a known state and never touch the user's real ones.
 ///
 /// Debug builds only, and only switchable over adb (run-as works only on debuggable builds):
-///   adb shell run-as app.vanish.browser touch files/test_session    (test session)
-///   adb shell run-as app.vanish.browser rm files/test_session       (normal use)
+///   adb shell run-as app.tabnesia.browser touch files/test_session    (test session)
+///   adb shell run-as app.tabnesia.browser rm files/test_session       (normal use)
 /// then restart the app. Release builds always run as normal use.
 /// </summary>
 static class AppEnvironment
@@ -31,7 +31,7 @@ static class AppEnvironment
 #if DEBUG
         IsTestSession = File.Exists(System.IO.Path.Combine(context.FilesDir!.AbsolutePath, TestSessionMarker));
         if (IsTestSession)
-            Android.Util.Log.Info("Vanish", "Test session: no app lock, test kept-tabs and settings files");
+            Android.Util.Log.Info("Tabnesia", "Test session: no app lock, test kept-tabs and settings files");
 #endif
     }
 

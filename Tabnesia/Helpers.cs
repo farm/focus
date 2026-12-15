@@ -5,7 +5,7 @@ using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>Rows of the full-screen tab list: favicon, title over address, close button.</summary>
 sealed class TabListAdapter : BaseAdapter<BrowserTab>

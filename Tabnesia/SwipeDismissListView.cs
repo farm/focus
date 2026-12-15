@@ -7,7 +7,7 @@ using Android.Util;
 using Android.Views;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// A ListView whose rows can be swiped left or right to dismiss them. While a row is
@@ -16,7 +16,7 @@ namespace Vanish;
 /// the rows' own buttons keep working: a swipe only starts once the finger has moved
 /// clearly sideways.
 /// </summary>
-[Register("app.vanish.browser.SwipeDismissListView")]
+[Register("app.tabnesia.browser.SwipeDismissListView")]
 public sealed class SwipeDismissListView : ListView
 {
     const float DismissFraction = 0.35f; // of the list width

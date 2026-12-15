@@ -8,7 +8,7 @@ using Android.Text.Method;
 using Android.Text.Style;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 // The Settings page, opened from the bottom of the "..." menu.
 public partial class MainActivity

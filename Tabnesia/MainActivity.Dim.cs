@@ -1,6 +1,6 @@
 using Android.Views;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>
 /// Dims the page while the keyboard or the "..." menu is up, so the eye goes to the

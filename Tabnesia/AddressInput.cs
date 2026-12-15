@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Vanish;
+namespace Tabnesia;
 
 /// <summary>Turns address bar text into a URL to load: either the address itself or a Google search.</summary>
 static partial class AddressInput

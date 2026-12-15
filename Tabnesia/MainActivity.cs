@@ -9,7 +9,7 @@ using Android.Views.InputMethods;
 using Android.Webkit;
 using Android.Widget;
 
-namespace Vanish;
+namespace Tabnesia;
 
 [Activity(
     Label = "@string/app_name",
@@ -168,7 +168,7 @@ public partial class MainActivity : Activity, ITabHost
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Vanish", $"Wipe on exit failed: {ex}");
+            Android.Util.Log.Warn("Tabnesia", $"Wipe on exit failed: {ex}");
         }
 
         base.OnDestroy();
