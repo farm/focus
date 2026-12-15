@@ -40,6 +40,7 @@ public partial class MainActivity : Activity, ITabHost
     ProgressBar progress = null!;
     TextView tabButton = null!;
     EditText address = null!;
+    ImageView addressIcon = null!;
 
     View? fullscreenView;
     WebChromeClient.ICustomViewCallback? fullscreenCallback;
@@ -64,6 +65,8 @@ public partial class MainActivity : Activity, ITabHost
         progress = FindViewById<ProgressBar>(Resource.Id.progress)!;
         tabButton = FindViewById<TextView>(Resource.Id.tab_button)!;
         address = FindViewById<EditText>(Resource.Id.address)!;
+        addressIcon = FindViewById<ImageView>(Resource.Id.address_icon)!;
+        SetUpPinBadge();
 
         SetUpWindow();
         SetUpAddressBar();
@@ -231,6 +234,7 @@ public partial class MainActivity : Activity, ITabHost
         address.Background = fieldBg;
         address.SetTextColor(new Color(onChrome));
         address.SetHintTextColor(new Color(hint));
+        ShowAddressIcon(Current); // the globe takes the theme's colour
 
         var counter = new GradientDrawable();
         counter.SetStroke((int)Math.Round(2 * density), new Color(onChrome));
@@ -335,6 +339,23 @@ public partial class MainActivity : Activity, ITabHost
     {
         if (!address.HasFocus)
             address.Text = Current?.Url ?? "";
+        ShowAddressIcon(Current);
+    }
+
+    /// <summary>The favicon at the left of the address bar: the page's own, or a globe until it has one.</summary>
+    void ShowAddressIcon(BrowserTab? tab)
+    {
+        if (tab?.Favicon is { } favicon)
+        {
+            addressIcon.ImageTintList = null;
+            addressIcon.SetImageBitmap(favicon);
+        }
+        else
+        {
+            addressIcon.SetImageResource(Resource.Drawable.ic_globe);
+            addressIcon.ImageTintList = ColorStateList.ValueOf(new Color(GetColor(Resource.Color.chrome_hint)));
+        }
+        ApplyPinnedLook(tab);
     }
 
     /// <summary>Kept tabs closed with Back this session: still saved, so they reopen next launch.</summary>
@@ -358,6 +379,8 @@ public partial class MainActivity : Activity, ITabHost
         SaveKept();
         if (TabScreenVisible)
             tabAdapter.NotifyDataSetChanged();
+        if (tab == Current)
+            ShowAddressIcon(tab); // the bar shows whether it is kept
         Toast.MakeText(this, tab.Pinned ? Resource.String.tab_pinned : Resource.String.tab_unpinned, ToastLength.Short)!.Show();
     }
 

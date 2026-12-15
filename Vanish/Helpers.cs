@@ -104,7 +104,7 @@ sealed class TabListAdapter : BaseAdapter<BrowserTab>
     }
 
     /// <summary>Mixes <paramref name="amount"/> of the accent into a colour, or a translucent accent over a transparent one.</summary>
-    static Color Blend(Color baseColor, int accent, float amount)
+    internal static Color Blend(Color baseColor, int accent, float amount)
     {
         var a = new Color(accent);
         if (baseColor.A == 0)

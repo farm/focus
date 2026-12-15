@@ -8,7 +8,8 @@ using Android.Widget;
 namespace Vanish;
 
 /// <summary>
-/// The address bar, while not being edited, takes every touch itself: a tap (or a long press)
+/// The address bar, while not being edited, takes every touch itself: a tap on the favicon keeps
+/// the tab or stops keeping it, any other tap (or a long press)
 /// starts editing, and a sideways drag switches tabs like swiping between photos: the page
 /// follows the finger, with the neighbouring tab sliding in beside it. A tab not on screen
 /// shows as the snapshot taken when it was last left, or, before it has one, as a card with
@@ -29,7 +30,7 @@ public partial class MainActivity
 
     // The gesture in progress.
     float downX, downY, dragX;
-    bool dragging, moved, longPressed;
+    bool dragging, moved, longPressed, onIcon;
     VelocityTracker? velocity;
     Java.Lang.Runnable? longPress;
     ValueAnimator? settle;
@@ -61,6 +62,8 @@ public partial class MainActivity
                     downX = ev.RawX;
                     downY = ev.RawY;
                     dragging = moved = longPressed = false;
+                    // The favicon, left of the text: a tap there keeps the tab or stops keeping it.
+                    onIcon = ev.GetX() < address.PaddingStart && Current is { Url.Length: > 0 };
                     velocity?.Recycle();
                     velocity = VelocityTracker.Obtain();
                     velocity!.AddMovement(ev);
@@ -108,7 +111,10 @@ public partial class MainActivity
                     else if (!moved && !longPressed)
                     {
                         address.PlaySoundEffect(SoundEffects.Click);
-                        StartEditing();
+                        if (onIcon && Current is { } tab)
+                            TogglePin(tab);
+                        else
+                            StartEditing();
                     }
                     ReleaseVelocity();
                     break;
@@ -185,12 +191,15 @@ public partial class MainActivity
         var neighbour = Neighbour(x < 0 ? 1 : -1);
         if (neighbour is null || progress < 0.02f)
         {
-            address.Alpha = 1f;
+            address.Alpha = addressIcon.Alpha = 1f;
             address.Text = Current?.Url ?? "";
+            ShowAddressIcon(Current);
             return;
         }
         address.Text = progress < 0.5f ? Current?.Url ?? "" : neighbour.Url;
         address.Alpha = Math.Abs(1f - 2f * progress);
+        ShowAddressIcon(progress < 0.5f ? Current : neighbour);
+        addressIcon.Alpha = address.Alpha;
     }
 
     void EndDrag(float velocityX, float minFling)
@@ -234,7 +243,7 @@ public partial class MainActivity
         other.Hide();
         ShowTab(index);
         webContainer.TranslationX = 0;
-        address.Alpha = 1f;
+        address.Alpha = addressIcon.Alpha = 1f;
         peek.View.TranslationX = 0;
         peek.View.Animate()!.Alpha(0f).SetStartDelay(120).SetDuration(120)
             .WithEndAction(new Java.Lang.Runnable(peek.Hide))!.Start();
@@ -245,7 +254,7 @@ public partial class MainActivity
         webContainer.TranslationX = 0;
         prevPeek.Hide();
         nextPeek.Hide();
-        address.Alpha = 1f;
+        address.Alpha = addressIcon.Alpha = 1f;
         UpdateAddressText();
     }
 

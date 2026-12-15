@@ -196,6 +196,7 @@ public partial class MainActivity
             parkedKept.Clear(); // pinned tabs closed with Back would still reopen next time
         SaveKept();
         tabAdapter.NotifyDataSetChanged();
+        ShowAddressIcon(Current); // the bar shows whether the current tab is kept
         Toast.MakeText(this, pin ? Resource.String.tabs_pinned : Resource.String.tabs_unpinned, ToastLength.Short)!.Show();
     }
 
