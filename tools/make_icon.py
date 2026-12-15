@@ -26,7 +26,7 @@ BACKGROUND = (0x75, 0x42, 0xE5)  # ic_launcher_background
 # and promise the middle 66 (21..87) survives any mask.
 SIZE = 108.0
 CUT = 108.0           # the slash runs along x + y = CUT, through the centre
-GAP = 3.2             # how far each half stays clear of that line
+GAP = 5.4             # how far each half stays clear of that line, measured in x + y: 2 units of space beside the slash
 SLASH_WIDTH = 3.6
 SLASH_HALF = 18.5     # half the slash's length along its own direction
 DASH, SPACE, DASH_WIDTH = 4.2, 3.0, 2.3
