@@ -14,9 +14,8 @@
   </PropertyGroup>
 
   <!--
-    Versions come from one UTC timestamp, VanishBuildTime ("yyyy-MM-dd HH:mm"):
-    Release builds use the time of the build; Debug builds a fixed 2026-01-01 00:01.
-    To build a given version: dotnet publish -p:VanishBuildTime="2026-12-11 22:00"
+    Versions come from one UTC timestamp, VanishBuildTime ("yyyy-MM-dd HH:mm"): the time of
+    the build. To build a given version: dotnet publish -p:VanishBuildTime="2026-12-11 22:00"
 
     versionCode = minutes since 2026-01-01. Google Play needs every upload's versionCode
     higher than the last one. A clock can't go backwards the way a commit count can after
@@ -26,16 +25,23 @@
     The version (Android's versionName, and the assembly and file versions) is
     year.month.day.minute-of-day, e.g. 2026.12.11.1338: the same minute as the
     versionCode, always increasing, and each part fits the 65535 limit of assembly versions.
+
+    Debug builds show that they are: the version people see (versionName, and the
+    informational version the About line reads) ends in "-dev", e.g. 2026.12.11.1338-dev.
+    The assembly and file versions stay plain numbers, as they must.
   -->
   <PropertyGroup>
-    <VanishBuildTime Condition="'$(VanishBuildTime)' == '' and '$(Configuration)' == 'Release'">$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm'))</VanishBuildTime>
-    <VanishBuildTime Condition="'$(VanishBuildTime)' == ''">2026-01-01 00:01</VanishBuildTime>
+    <VanishBuildTime Condition="'$(VanishBuildTime)' == ''">$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm'))</VanishBuildTime>
     <ApplicationVersion>$([System.Math]::Floor($([System.DateTime]::Parse('$(VanishBuildTime)').Subtract($([System.DateTime]::Parse('2026-01-01'))).TotalMinutes)))</ApplicationVersion>
     <_VanishMinute>$([System.Math]::Floor($([System.DateTime]::Parse('$(VanishBuildTime)').TimeOfDay.TotalMinutes)))</_VanishMinute>
-    <ApplicationDisplayVersion>$([System.DateTime]::Parse('$(VanishBuildTime)').ToString('yyyy.M.d')).$(_VanishMinute)</ApplicationDisplayVersion>
-    <Version>$(ApplicationDisplayVersion)</Version>
-    <AssemblyVersion>$(ApplicationDisplayVersion)</AssemblyVersion>
-    <FileVersion>$(ApplicationDisplayVersion)</FileVersion>
+    <_VanishVersion>$([System.DateTime]::Parse('$(VanishBuildTime)').ToString('yyyy.M.d')).$(_VanishMinute)</_VanishVersion>
+    <_VanishSuffix Condition="'$(Configuration)' != 'Release'">-dev</_VanishSuffix>
+    <ApplicationDisplayVersion>$(_VanishVersion)$(_VanishSuffix)</ApplicationDisplayVersion>
+    <Version>$(_VanishVersion)</Version>
+    <InformationalVersion>$(ApplicationDisplayVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AssemblyVersion>$(_VanishVersion)</AssemblyVersion>
+    <FileVersion>$(_VanishVersion)</FileVersion>
   </PropertyGroup>
 
   <!--

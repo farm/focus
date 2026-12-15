@@ -40,8 +40,11 @@ public partial class MainActivity
 
     bool AboutVisible => aboutScreen.Visibility == ViewStates.Visible;
 
-    /// <summary>This build's version, e.g. 2026.12.12.83 (the assembly version is the app version).</summary>
-    static string AppVersion => typeof(MainActivity).Assembly.GetName().Version?.ToString() ?? "";
+    /// <summary>This build's version, e.g. 2026.12.12.83, or 2026.12.12.83-dev for a Debug build (Vanish.csproj).</summary>
+    static string AppVersion =>
+        typeof(MainActivity).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion
+        ?? typeof(MainActivity).Assembly.GetName().Version?.ToString() ?? "";
 
     void SetUpAbout()
     {
