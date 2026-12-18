@@ -113,6 +113,11 @@ public partial class MainActivity : Activity, ITabHost
         var url = UrlFromIntent(intent);
         if (url is not null)
         {
+            // Whatever covers the page would hide the link's new tab too.
+            HideFullscreen();
+            HideAbout();
+            HideSettings();
+            HideHistory();
             HideTabScreen();
             OpenTab(url, focusAddress: false);
         }
