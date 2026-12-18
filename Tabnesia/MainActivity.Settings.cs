@@ -31,7 +31,7 @@ public partial class MainActivity
 
     void SetUpSettings()
     {
-        AppSettings.Load(this);
+        AppSettings.Load(FilesDir!.AbsolutePath);
         settingsScreen = FindViewById(Resource.Id.settings_screen)!;
         settingsTitle = FindViewById<TextView>(Resource.Id.settings_title)!;
         settingsHeaders = new[] { Resource.Id.settings_header_appearance, Resource.Id.settings_header_security, Resource.Id.settings_header_privacy }
@@ -203,9 +203,6 @@ public partial class MainActivity
         return setting;
     }
 
-    // "! Last modified:" as EasyList ("11 Dec 2026 20:43 UTC") and Fanboy ("2026-12-11 11:35 UTC") write it.
-    static readonly string[] ListDateFormats = { "d MMM yyyy HH:mm 'UTC'", "yyyy-MM-dd HH:mm 'UTC'" };
-
     void UpdateListNote(ListSetting setting)
     {
         var update = setting.Update;
@@ -222,9 +219,7 @@ public partial class MainActivity
                 Android.Text.Format.FormatStyleFlags.ShowYear | Android.Text.Format.FormatStyleFlags.AbbrevMonth);
             note = GetString(Resource.String.setting_adblock_fetched, new Java.Lang.String(when ?? ""));
         }
-        else if (list.ListDate is { } header && DateTime.TryParseExact(header, ListDateFormats,
-                     System.Globalization.CultureInfo.InvariantCulture,
-                     System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var date))
+        else if (list.ListDateUtc is { } date)
         {
             var when = Android.Text.Format.DateUtils.FormatDateTime(this, new DateTimeOffset(date, TimeSpan.Zero).ToUnixTimeMilliseconds(),
                 Android.Text.Format.FormatStyleFlags.ShowDate | Android.Text.Format.FormatStyleFlags.ShowYear |

@@ -19,10 +19,6 @@ public partial class MainActivity
 {
     /// <summary>Snapshots kept at most (the tabs left most recently); each is about 2-3 MB.</summary>
     const int MaxSnapshots = 8;
-    /// <summary>Dragged past this share of the width, letting go switches tabs.</summary>
-    const float SwitchFraction = 0.33f;
-    /// <summary>How far the page follows the finger when there is no tab that way.</summary>
-    const float EdgeResistance = 0.25f;
 
     View webFrame = null!;
     TabPeek prevPeek = null!, nextPeek = null!;
@@ -172,10 +168,7 @@ public partial class MainActivity
         var width = webFrame.Width;
         if (width == 0)
             return;
-        var direction = dx < 0 ? 1 : -1; // finger right-to-left: the next tab
-        if (Neighbour(direction) is null)
-            dx *= EdgeResistance;
-        dragX = Math.Clamp(dx, -width, width);
+        dragX = SwipeMath.Follow(dx, width, Neighbour(SwipeMath.Direction(dx)) is not null);
         Place(dragX);
     }
 
@@ -188,7 +181,7 @@ public partial class MainActivity
 
         // The address follows: fade out the current one, fade in the neighbour's past halfway.
         var progress = width == 0 ? 0 : Math.Abs(x) / width;
-        var neighbour = Neighbour(x < 0 ? 1 : -1);
+        var neighbour = Neighbour(SwipeMath.Direction(x));
         if (neighbour is null || progress < 0.02f)
         {
             address.Alpha = addressIcon.Alpha = 1f;
@@ -206,10 +199,8 @@ public partial class MainActivity
     {
         dragging = false;
         var width = webFrame.Width;
-        var direction = dragX < 0 ? 1 : -1;
-        var flung = Math.Abs(velocityX) >= minFling && Math.Sign(velocityX) == -direction;
-        var commit = Neighbour(direction) is not null && width > 0 &&
-                     (Math.Abs(dragX) > width * SwitchFraction || flung);
+        var direction = SwipeMath.Direction(dragX);
+        var commit = SwipeMath.Switches(dragX, width, velocityX, minFling, Neighbour(direction) is not null);
         var target = commit ? -direction * width : 0f;
 #if DEBUG
         Android.Util.Log.Debug("Tabnesia", $"Swipe ended at {dragX:0} of {width}, velocity {velocityX:0} (fling {minFling:0}): " +

@@ -89,7 +89,7 @@ public partial class MainActivity : Activity, ITabHost
 
         // Tabs the user kept from earlier sessions come back in front of the fresh tab
         // (reachable from the tab list or by swiping), and load only when first shown.
-        foreach (var entry in PinnedTabs.Load(this))
+        foreach (var entry in PinnedTabs.Load(FilesDir!.AbsolutePath))
         {
             var kept = CreateTab(null);
             kept.Pinned = true;
@@ -122,8 +122,7 @@ public partial class MainActivity : Activity, ITabHost
     {
         if (intent?.Action != Intent.ActionView)
             return null;
-        var scheme = intent.Data?.Scheme?.ToLowerInvariant();
-        return scheme is "http" or "https" ? intent.DataString : null;
+        return UrlPolicy.IsWeb(intent.Data?.Scheme) ? intent.DataString : null;
     }
 
     protected override void OnResume()
@@ -364,7 +363,8 @@ public partial class MainActivity : Activity, ITabHost
     /// <summary>The tab shown before the current one, for Back to return to.</summary>
     BrowserTab? lastViewed;
 
-    void SaveKept() => PinnedTabs.Save(this, tabs, parkedKept);
+    void SaveKept() => PinnedTabs.Save(FilesDir!.AbsolutePath,
+        tabs.Where(t => t.Pinned && t.Url.Length > 0).Select(t => t.ToKeptEntry()).ToList(), parkedKept);
 
     /// <summary>The user explicitly let go of this address: don't bring it back from the parked list either.</summary>
     void ForgetParked(string url) => parkedKept.RemoveAll(p => p.Url == url);
@@ -419,20 +419,7 @@ public partial class MainActivity : Activity, ITabHost
     BrowserTab OpenTab(string? url, bool focusAddress, BrowserTab? opener = null, bool background = false)
     {
         var tab = CreateTab(opener);
-
-        // Tabs opened from a link go right after their opener (after any siblings it
-        // already opened, so they keep their order); others at the end.
-        int index;
-        if (opener is not null && tabs.IndexOf(opener) is var o && o >= 0)
-        {
-            index = o + 1;
-            while (index < tabs.Count && tabs[index].Opener == opener)
-                index++;
-        }
-        else
-        {
-            index = tabs.Count;
-        }
+        var index = TabRules.InsertIndex(tabs, opener);
         tabs.Insert(index, tab);
 
         if (background && current >= 0)
@@ -470,7 +457,7 @@ public partial class MainActivity : Activity, ITabHost
         foreach (var t in tabs.Where(t => t.Opener == tab))
             t.Opener = null;
         ParkFocus();
-        if (undoable && !IsUnused(tab))
+        if (undoable && !tab.IsUnused)
             RememberClosed(tab, index, wasCurrent, parked);
         else
         {
@@ -489,11 +476,7 @@ public partial class MainActivity : Activity, ITabHost
 
         if (wasCurrent)
         {
-            // Back to where the user came from: the tab that opened this one, else the one
-            // they last looked at, else the neighbour on the left.
-            var next = opener is not null && tabs.Contains(opener) ? tabs.IndexOf(opener)
-                : lastViewed is not null && tabs.Contains(lastViewed) ? tabs.IndexOf(lastViewed)
-                : Math.Max(0, index - 1);
+            var next = TabRules.IndexAfterClose(tabs, index, opener, lastViewed);
             current = -1;
             ShowTab(next);
         }
@@ -557,11 +540,11 @@ public partial class MainActivity : Activity, ITabHost
     /// </summary>
     void UpdateTabCounter()
     {
-        var count = tabs.Count(t => !IsUnused(t));
+        var count = TabRules.CountUsed(tabs);
         if (count == shownTabCount)
             return;
         shownTabCount = count;
-        tabButton.Text = count > 99 ? "∞" : count.ToString();
+        tabButton.Text = TabRules.CounterText(count);
         tabButton.ContentDescription = GetString(Resource.String.tab_count, count);
         tabsTitle.Text = Resources!.GetQuantityString(Resource.Plurals.tab_count_title, count, count);
     }

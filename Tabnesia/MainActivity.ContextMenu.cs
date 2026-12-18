@@ -97,8 +97,7 @@ public partial class MainActivity
 
     void OpenInNewTab(string url, bool background)
     {
-        var scheme = Android.Net.Uri.Parse(url)?.Scheme?.ToLowerInvariant();
-        if (scheme is not ("http" or "https" or "data" or "about"))
+        if (!UrlPolicy.OpensInNewTab(Android.Net.Uri.Parse(url)?.Scheme))
         {
             OpenExternalUri(url); // mailto:, tel:, app links...
             return;

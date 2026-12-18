@@ -13,6 +13,10 @@
     <TrimMode>full</TrimMode>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Tabnesia.Core\Tabnesia.Core.csproj" />
+  </ItemGroup>
+
   <!--
     Versions come from one UTC timestamp, TabnesiaBuildTime ("yyyy-MM-dd HH:mm"): the time of
     the build. To build a given version: dotnet publish -p:TabnesiaBuildTime="2026-12-11 22:00"

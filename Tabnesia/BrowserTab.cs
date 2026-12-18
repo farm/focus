@@ -21,7 +21,7 @@ interface ITabHost
 }
 
 /// <summary>One browser tab: a WebView plus the bits of state the UI shows.</summary>
-sealed class BrowserTab
+sealed class BrowserTab : ITab
 {
     string url = "";
 
@@ -77,6 +77,7 @@ sealed class BrowserTab
 
     /// <summary>The tab that opened this one via a link/window.open, if any.</summary>
     public BrowserTab? Opener { get; set; }
+    ITab? ITab.Opener => Opener;
 
     public int Progress { get; internal set; } = 100;
 
@@ -89,6 +90,9 @@ sealed class BrowserTab
     /// <summary>Current URL, or empty for a blank tab.</summary>
     public string Url => url;
 
+    /// <summary>A blank tab nothing has been loaded in yet.</summary>
+    public bool IsUnused => url.Length == 0 && !View.CanGoBack();
+
     /// <summary>Marked by the user to be reopened on the next launch.</summary>
     public bool Pinned { get; set; }
 
@@ -98,8 +102,8 @@ sealed class BrowserTab
         get
         {
             var title = View.Title;
-            if (!string.IsNullOrWhiteSpace(title) && title != "about:blank" && title != url)
-                return title;
+            if (PageLabel.IsTitle(title, url) && title != "about:blank")
+                return title!;
             return savedTitle;
         }
     }
@@ -229,8 +233,7 @@ sealed class TabWebViewClient : WebViewClient
     public override bool ShouldOverrideUrlLoading(WebView? view, IWebResourceRequest? request)
     {
         var uri = request?.Url;
-        var scheme = uri?.Scheme?.ToLowerInvariant();
-        if (uri is null || scheme is null or "http" or "https" or "about" or "data" or "blob" or "javascript")
+        if (uri is null || UrlPolicy.StaysInTab(uri.Scheme))
             return false;
 
         // mailto:, tel:, intent:, market:, app deep links... hand off to other apps,

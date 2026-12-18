@@ -63,7 +63,7 @@ public partial class MainActivity
                 return;
             HideKeyboard();
             HideTabScreen();
-            var blank = Current is { } cur && IsUnused(cur) ? current : tabs.FindIndex(IsUnused);
+            var blank = TabRules.FindBlank(tabs, current);
             if (blank < 0)
             {
                 OpenTab(url, focusAddress: false);
@@ -131,13 +131,13 @@ public partial class MainActivity
 
         var cur = Current;
         sheet.AddView(MenuRow(Resource.Drawable.ic_close, null, GetString(Resource.String.close_all_tabs),
-            tabs.Count > 1 || tabs.Any(t => !IsUnused(t)), () => Run(() => ConfirmClose(tabs.ToList(), Resource.String.close_all_tabs_confirm))));
+            TabRules.CanCloseAll(tabs), () => Run(() => ConfirmClose(tabs.ToList(), Resource.String.close_all_tabs_confirm))));
         sheet.AddView(MenuRow(Resource.Drawable.ic_close, null, GetString(Resource.String.close_other_tabs),
-            tabs.Count > 1, () => Run(() => ConfirmClose(tabs.Where(t => t != cur).ToList(), Resource.String.close_other_tabs_confirm))));
+            TabRules.CanCloseOthers(tabs), () => Run(() => ConfirmClose(tabs.Where(t => t != cur).ToList(), Resource.String.close_other_tabs_confirm))));
         sheet.AddView(MenuRow(Resource.Drawable.ic_pin_filled, null, GetString(Resource.String.pin_all_tabs),
-            tabs.Any(t => t.Url.Length > 0 && !t.Pinned), () => Run(() => PinAllTabs(true))));
+            TabRules.CanPinAll(tabs), () => Run(() => PinAllTabs(true))));
         sheet.AddView(MenuRow(Resource.Drawable.ic_pin, null, GetString(Resource.String.unpin_all_tabs),
-            tabs.Any(t => t.Pinned), () => Run(() => PinAllTabs(false))));
+            TabRules.CanUnpinAll(tabs), () => Run(() => PinAllTabs(false))));
 
         popup.ShowAsDropDown(tabsMenu, 0, 0, GravityFlags.End);
     }
@@ -172,8 +172,7 @@ public partial class MainActivity
         var all = victims.Count >= tabs.Count;
         if (all)
             HideTabScreen(); // straight to the fresh blank tab that replaces them
-        // The current tab last, so closing it never shows (and loads) a tab about to close.
-        foreach (var tab in victims.OrderBy(t => t == cur))
+        foreach (var tab in TabRules.CloseOrder(victims, cur))
         {
             if (tab.Pinned)
                 ForgetParked(tab.Url);
@@ -199,9 +198,6 @@ public partial class MainActivity
         ShowAddressIcon(Current); // the bar shows whether the current tab is kept
         Toast.MakeText(this, pin ? Resource.String.tabs_pinned : Resource.String.tabs_unpinned, ToastLength.Short)!.Show();
     }
-
-    /// <summary>A blank tab nothing has been loaded in yet.</summary>
-    static bool IsUnused(BrowserTab tab) => tab.Url.Length == 0 && !tab.View.CanGoBack();
 
     void ShowTabScreen()
     {

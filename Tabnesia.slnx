@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Tabnesia.Core/Tabnesia.Core.csproj" />
+  <Project Path="Tabnesia.Tests/Tabnesia.Tests.csproj" />
+  <Project Path="Tabnesia/Tabnesia.csproj" />
+</Solution>

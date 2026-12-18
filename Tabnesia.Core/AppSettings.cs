@@ -1,5 +1,3 @@
-using Android.Content;
-
 namespace Tabnesia;
 
 /// <summary>
@@ -57,9 +55,10 @@ static class AppSettings
 
     public static void SetHits(string list, long hits) => Set("hits." + list, hits.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-    public static void Load(Context context)
+    /// <param name="filesDir">The app's files/ folder.</param>
+    public static void Load(string filesDir)
     {
-        path = System.IO.Path.Combine(context.FilesDir!.AbsolutePath, AppEnvironment.SettingsFileName);
+        path = System.IO.Path.Combine(filesDir, AppEnvironment.SettingsFileName);
         values = new Dictionary<string, string>();
         try
         {
@@ -75,7 +74,7 @@ static class AppSettings
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Tabnesia", $"Could not read settings: {ex.Message}");
+            AppLog.Warn($"Could not read settings: {ex.Message}");
         }
     }
 
@@ -94,7 +93,7 @@ static class AppSettings
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn("Tabnesia", $"Could not save settings: {ex.Message}");
+            AppLog.Warn($"Could not save settings: {ex.Message}");
         }
     }
 }

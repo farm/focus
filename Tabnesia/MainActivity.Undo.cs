@@ -93,7 +93,7 @@ public partial class MainActivity
             ForgetParked(c.Tab.Url); // open again, so no longer parked
 
         // Closing the last tab opened a fresh blank one; if it's still untouched, it goes.
-        if (autoBlank is { } blank && tabs.Count == 1 && tabs[0] == blank && IsUnused(blank))
+        if (autoBlank is { } blank && tabs.Count == 1 && tabs[0] == blank && blank.IsUnused)
         {
             ParkFocus();
             tabs.Clear();

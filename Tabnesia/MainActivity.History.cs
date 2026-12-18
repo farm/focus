@@ -124,11 +124,7 @@ public partial class MainActivity
         if (enabled && list?.GetItemAtIndex(target) is { } item)
         {
             var url = item.Url ?? "";
-            var title = !string.IsNullOrWhiteSpace(item.Title) && item.Title != url
-                ? item.Title!
-                : Android.Net.Uri.Parse(url)?.Host ?? url;
-            if (title.Length > MaxMenuTitle)
-                title = title[..(MaxMenuTitle - 1)].TrimEnd() + "…";
+            var title = PageLabel.Shorten(PageLabel.For(item.Title, url, Android.Net.Uri.Parse(url)?.Host), MaxMenuTitle);
             if (title.Length > 0)
                 label = title;
             favicon = tab?.IconFor(item); // no icon yet: the globe stands in below
@@ -282,10 +278,7 @@ sealed class HistoryAdapter : BaseAdapter<WebHistoryItem>
         }
 
         var address = item.Url ?? "";
-        var pageTitle = item.Title;
-        title.Text = !string.IsNullOrWhiteSpace(pageTitle) && pageTitle != address
-            ? pageTitle
-            : Android.Net.Uri.Parse(address)?.Host ?? address;
+        title.Text = PageLabel.For(item.Title, address, Android.Net.Uri.Parse(address)?.Host);
         title.SetTextColor(foreground);
         title.SetTypeface(null, isCurrent ? TypefaceStyle.Bold : TypefaceStyle.Normal);
         url.Text = address;

@@ -21,12 +21,11 @@ public partial class MainActivity
     TextView lockText = null!;
     TextView lockButton = null!;
 
-    bool locked;
-    bool promptOnResume;   // ask once each time the app is locked, not again after a cancel
-    bool authenticating;
+    readonly AppLock appLock = new();
+    bool locked => appLock.Locked;
     bool leavingForChooser; // our own file picker is not "leaving the app"
 
-    bool HasTabsToHide => tabs.Any(t => !IsUnused(t)) || closed is not null;
+    bool HasTabsToHide => TabRules.CountUsed(tabs) > 0 || closed is not null;
 
     void SetUpLock()
     {
@@ -71,13 +70,8 @@ public partial class MainActivity
     /// <summary>Covers the app at once; the prompt follows when the app is in front.</summary>
     void Lock()
     {
-        if (!AppSettings.LockEnabled || !HasTabsToHide || !IsDeviceSecure() || AppEnvironment.IsTestSession)
-            return; // turned off, nothing to hide, no fingerprint/PIN to check against, or a test run
-        locked = true;
-        // Each time the app comes back, ask once more, unless the app was only hidden by
-        // the PIN screen it opened itself (asking again after a cancel there would loop).
-        if (!authenticating)
-            promptOnResume = true;
+        if (!appLock.TryLock(AppSettings.LockEnabled, HasTabsToHide, IsDeviceSecure(), AppEnvironment.IsTestSession))
+            return;
         HideKeyboard();
         HideHistory();
         lockText.SetText(Resource.String.lock_text);
@@ -124,15 +118,14 @@ public partial class MainActivity
 
     void Unlock()
     {
-        locked = false;
-        authenticating = false;
+        appLock.Unlock();
         lockScreen.Visibility = ViewStates.Gone;
         HideBehindLock(false);
         Current?.View.OnResume();
         Current?.View.ResumeTimers();
         // A fresh tab is waiting for an address, unless the browser is behind one of its own
         // full-screen pages (the tab list, Settings, History), where the keyboard has no place.
-        if (Current is { } tab && IsUnused(tab) && !TabScreenVisible && !SettingsVisible && !HistoryVisible)
+        if (Current is { } tab && tab.IsUnused && !TabScreenVisible && !SettingsVisible && !HistoryVisible)
             ShowKeyboard();
         else
             webContainer.RequestFocus();
@@ -150,12 +143,8 @@ public partial class MainActivity
     {
         if (!locked)
             return false;
-        if (promptOnResume && !authenticating)
-        {
-            promptOnResume = false;
-            // After the window is up, so the prompt has something to sit on.
-            lockScreen.Post(Authenticate);
-        }
+        if (appLock.TakePrompt())
+            lockScreen.Post(Authenticate); // after the window is up, so the prompt has something to sit on
         return true;
     }
 
@@ -164,14 +153,14 @@ public partial class MainActivity
 
     void Authenticate()
     {
-        if (!locked || authenticating)
+        if (!locked || appLock.Authenticating)
             return;
         if (!IsDeviceSecure())
         {
             Unlock(); // the lock screen was turned off meanwhile: nothing to check against
             return;
         }
-        authenticating = true;
+        appLock.PromptStarted();
         if (OperatingSystem.IsAndroidVersionAtLeast(28))
             ShowBiometricPrompt();
         else
@@ -196,7 +185,7 @@ public partial class MainActivity
         else
         {
             builder.SetNegativeButton(GetString(Resource.String.cancel), MainExecutor!,
-                new DialogClick(() => { authenticating = false; }));
+                new DialogClick(() => appLock.PromptEnded()));
         }
 
         try
@@ -206,7 +195,7 @@ public partial class MainActivity
         catch (Exception ex)
         {
             Android.Util.Log.Warn("Tabnesia", $"Biometric prompt failed: {ex.Message}");
-            authenticating = false;
+            appLock.PromptEnded();
             ShowDeviceCredential();
         }
     }
@@ -214,7 +203,7 @@ public partial class MainActivity
     /// <summary>Android 7–8 (and a fallback): the system's own PIN/pattern/password screen.</summary>
     void ShowDeviceCredential()
     {
-        authenticating = true;
+        appLock.PromptStarted();
 #pragma warning disable CA1422 // still the way below API 28
         var intent = (GetSystemService(KeyguardService) as KeyguardManager)?
             .CreateConfirmDeviceCredentialIntent(GetString(Resource.String.unlock_title), null);
@@ -232,7 +221,7 @@ public partial class MainActivity
     {
         if (requestCode != UnlockRequest)
             return false;
-        authenticating = false;
+        appLock.PromptEnded();
         if (resultCode == Result.Ok)
             Unlock();
         return true;
@@ -269,7 +258,7 @@ public partial class MainActivity
         public override void OnAuthenticationError(BiometricErrorCode errorCode, Java.Lang.ICharSequence? errString)
         {
             Android.Util.Log.Info("Tabnesia", $"Unlock: prompt ended ({errorCode})");
-            activity.authenticating = false;
+            activity.appLock.PromptEnded();
             if (errorCode is not (BiometricErrorCode.Canceled or BiometricErrorCode.UserCanceled) &&
                 errString is not null)
                 activity.lockText.Text = errString.ToString();

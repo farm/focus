@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The app's logic that needs nothing from Android, so it can be unit tested on a PC
+    (Tabnesia.Tests). Anything touching a view, a WebView or a Context stays in the app.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>Tabnesia</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tabnesia" />
+    <InternalsVisibleTo Include="Tabnesia.Tests" />
+  </ItemGroup>
+</Project>

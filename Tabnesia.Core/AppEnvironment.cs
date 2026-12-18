@@ -1,5 +1,3 @@
-using Android.Content;
-
 namespace Tabnesia;
 
 /// <summary>
@@ -26,13 +24,13 @@ static class AppEnvironment
     public static bool IsTestSession { get; private set; }
 
     /// <summary>Call once, before anything reads kept tabs or settings.</summary>
-    public static void Init(Context context)
+    /// <param name="filesDir">The app's files/ folder.</param>
+    /// <param name="allowTestSession">Debug builds only: whether the marker file counts at all.</param>
+    public static void Init(string filesDir, bool allowTestSession)
     {
-#if DEBUG
-        IsTestSession = File.Exists(System.IO.Path.Combine(context.FilesDir!.AbsolutePath, TestSessionMarker));
+        IsTestSession = allowTestSession && File.Exists(System.IO.Path.Combine(filesDir, TestSessionMarker));
         if (IsTestSession)
-            Android.Util.Log.Info("Tabnesia", "Test session: no app lock, test kept-tabs and settings files");
-#endif
+            AppLog.Info("Test session: no app lock, test kept-tabs and settings files");
     }
 
     /// <summary>The kept-tab list for this session (files/).</summary>
