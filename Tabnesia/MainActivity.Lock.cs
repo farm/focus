@@ -18,6 +18,7 @@ public partial class MainActivity
     const int UnlockRequest = 1002;
 
     View lockScreen = null!;
+    View underLock = null!; // everything the cover hides
     TextView lockText = null!;
     TextView lockButton = null!;
 
@@ -30,6 +31,7 @@ public partial class MainActivity
     void SetUpLock()
     {
         lockScreen = FindViewById(Resource.Id.lock_screen)!;
+        underLock = FindViewById(Resource.Id.under_lock)!;
         lockText = FindViewById<TextView>(Resource.Id.lock_text)!;
         lockButton = FindViewById<TextView>(Resource.Id.lock_button)!;
         lockButton.Click += (_, _) => Authenticate();
@@ -88,6 +90,8 @@ public partial class MainActivity
     /// stay in the accessibility tree, where screen readers and any app with accessibility
     /// access could read them. Marking them unimportant isn't enough (a service can ask for
     /// unimportant views too), so while locked everything but the cover is also invisible.
+    /// Only the container is hidden, never the screens in it: code that runs while locked (the
+    /// Undo bar's timeout, a link from another app) closes a screen only if it is visible.
     /// </summary>
     void HideBehindLock(bool hide)
     {
@@ -102,12 +106,10 @@ public partial class MainActivity
             hiddenByLock.Clear();
             return;
         }
-        if (hiddenByLock.Count > 0 || lockScreen.Parent is not ViewGroup root)
+        if (hiddenByLock.Count > 0)
             return; // already hidden
-        var under = Enumerable.Range(0, root.ChildCount).Select(i => root.GetChildAt(i)).OfType<View>()
-            .Where(child => child != lockScreen)
-            .Append(fullscreenView); // fullscreen video sits on the window's decor view, above the cover
-        foreach (var view in under.OfType<View>())
+        // Fullscreen video sits on the window's decor view, above the cover.
+        foreach (var view in new[] { underLock, fullscreenView }.OfType<View>())
         {
             hiddenByLock.Add((view, view.ImportantForAccessibility, view.Visibility));
             view.ImportantForAccessibility = ImportantForAccessibility.NoHideDescendants;
