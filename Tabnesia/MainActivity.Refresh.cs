@@ -18,6 +18,13 @@ public partial class MainActivity
     /// <summary>The icon stops following the finger here (dp).</summary>
     const float RefreshMaxDp = 120;
 
+    /// <summary>
+    /// In full screen, a swipe from the top edge is for peeking at the status bar, so it must not
+    /// refresh the page: not from the status bar's strip, nor just below it (a finger isn't precise).
+    /// </summary>
+    float ITabHost.PullsStartBelow => AppSettings.FullScreen ? statusBarHeight + Dp(16) : 0;
+    float statusBarHeight;
+
     ImageView refreshIndicator = null!;
     BrowserTab? refreshingTab;
     bool refreshArmed, refreshSawLoading;
@@ -27,6 +34,7 @@ public partial class MainActivity
 
     void SetUpRefresh()
     {
+        statusBarHeight = Dp(24); // until the window's insets say better (Android 11+)
         refreshIndicator = FindViewById<ImageView>(Resource.Id.refresh_indicator)!;
     }
 

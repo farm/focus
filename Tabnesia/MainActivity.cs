@@ -212,9 +212,32 @@ public partial class MainActivity : Activity, ITabHost
     {
         var bars = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
         var ime = insets.GetInsets(WindowInsets.Type.Ime());
-        v.SetPadding(bars.Left, bars.Top, bars.Right, Math.Max(bars.Bottom, ime.Bottom));
+        statusBarHeight = insets.GetInsetsIgnoringVisibility(WindowInsets.Type.StatusBars()).Top;
+        // Full screen runs up to the top edge, around the camera.
+        var fullScreen = AppSettings.FullScreen && !insets.IsVisible(WindowInsets.Type.StatusBars());
+        var top = fullScreen ? 0 : bars.Top;
+        PlaceTitles(fullScreen ? insets.DisplayCutout?.BoundingRectTop : null);
+        v.SetPadding(bars.Left, top, bars.Right, Math.Max(bars.Bottom, ime.Bottom));
         SetKeyboardUp(insets.IsVisible(WindowInsets.Type.Ime()));
         return WindowInsets.Consumed!;
+    }
+
+    /// <summary>In full screen, fits the top row of our own screens around the camera.</summary>
+    void PlaceTitles(Rect? camera)
+    {
+        var (left, right) = camera is null ? (0, 0) : CameraSpace.RowMargins(camera.Left, camera.Right, Resources!.DisplayMetrics!.WidthPixels);
+        // Beside the camera, the row is at least as tall, so that what follows is clear of it too.
+        var height = left + right > 0 ? camera!.Bottom : 0;
+        foreach (var row in new[] { (View)tabsTitle.Parent!, historyTitle, settingsTitle, aboutTitle })
+        {
+            var layout = (ViewGroup.MarginLayoutParams)row.LayoutParameters!;
+            (layout.LeftMargin, layout.RightMargin) = (left, right);
+            row.LayoutParameters = layout;
+            if (row is TextView title)
+                title.SetMinHeight(height);
+            else
+                row.SetMinimumHeight(height);
+        }
     }
 
 #pragma warning disable CA1422 // status/nav bar colour & SystemUiVisibility: only used where still effective
@@ -737,7 +760,7 @@ public partial class MainActivity : Activity, ITabHost
         view.SetBackgroundColor(Color.Black);
         ((ViewGroup)Window!.DecorView).AddView(view, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
-        SetSystemBarsHidden(true);
+        ApplySystemBars();
     }
 
     public void HideFullscreen()
@@ -746,33 +769,52 @@ public partial class MainActivity : Activity, ITabHost
             return;
         ((ViewGroup)Window!.DecorView).RemoveView(fullscreenView);
         fullscreenView = null;
-        SetSystemBarsHidden(false);
+        ApplySystemBars();
         fullscreenCallback?.OnCustomViewHidden();
         fullscreenCallback = null;
     }
 
 #pragma warning disable CA1422
-    void SetSystemBarsHidden(bool hidden)
+    /// <summary>
+    /// Hides the bars that should be hidden now: both during fullscreen video, only the status bar
+    /// with the Full screen setting. A swipe from the edge shows a hidden bar for a moment.
+    /// </summary>
+    void ApplySystemBars()
     {
+        var video = fullscreenView is not null;
+        var hideStatus = video || AppSettings.FullScreen;
+
+        // Use the space around the camera too, or a hidden status bar leaves an empty strip there.
+        // Android 15+ always does.
+        if (OperatingSystem.IsAndroidVersionAtLeast(28) && !OperatingSystem.IsAndroidVersionAtLeast(35))
+        {
+            var attributes = Window!.Attributes!;
+            attributes.LayoutInDisplayCutoutMode = AppSettings.FullScreen ? LayoutInDisplayCutoutMode.ShortEdges : LayoutInDisplayCutoutMode.Default;
+            Window.Attributes = attributes;
+        }
+
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
             var controller = Window!.InsetsController;
             if (controller is null) return;
-            if (hidden)
+            controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+            void Set(int bar, bool hidden)
             {
-                controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
-                controller.Hide(WindowInsets.Type.SystemBars());
+                if (hidden) controller.Hide(bar);
+                else controller.Show(bar);
             }
-            else
-            {
-                controller.Show(WindowInsets.Type.SystemBars());
-            }
+            Set(WindowInsets.Type.StatusBars(), hideStatus);
+            Set(WindowInsets.Type.NavigationBars(), video);
+            root.RequestApplyInsets(); // the setting also changes the padding
         }
         else
         {
-            var immersive = SystemUiFlags.Fullscreen | SystemUiFlags.HideNavigation | SystemUiFlags.ImmersiveSticky;
-            var vis = Window!.DecorView.SystemUiFlags;
-            Window.DecorView.SystemUiFlags = hidden ? vis | immersive : vis & ~immersive;
+            var vis = Window!.DecorView.SystemUiFlags & ~(SystemUiFlags.Fullscreen | SystemUiFlags.HideNavigation | SystemUiFlags.ImmersiveSticky);
+            if (hideStatus)
+                vis |= SystemUiFlags.Fullscreen | SystemUiFlags.ImmersiveSticky;
+            if (video)
+                vis |= SystemUiFlags.HideNavigation;
+            Window.DecorView.SystemUiFlags = vis;
         }
     }
 #pragma warning restore CA1422

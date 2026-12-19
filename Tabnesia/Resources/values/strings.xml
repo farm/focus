@@ -81,6 +81,8 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="setting_fullscreen">Full screen</string>
+    <string name="setting_fullscreen_summary">Hides the status bar. Swipe down from the top to peek at it</string>
 
     <!-- About: the row at the bottom of Settings, and the page it opens (MainActivity.About.cs).
          The description mirrors the Google Play listing (store/listing.md) and the privacy

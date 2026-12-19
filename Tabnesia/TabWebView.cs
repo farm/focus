@@ -9,7 +9,7 @@ namespace Tabnesia;
 /// A WebView that reports pulls past the top of the page, for pull-to-refresh. A pull starts
 /// only when the page itself has hit its top while the finger drags down (WebView reports that
 /// as an overscroll of the page), so dragging inside a scrolled box, a map or a carousel never
-/// starts one. From then on the gesture is ours: the page gets a cancel and no more moves.
+/// starts one; nor does a swipe from the top edge that is for the status bar. From then on the gesture is ours: the page gets a cancel and no more moves.
 /// </summary>
 sealed class TabWebView : WebView
 {
@@ -22,7 +22,10 @@ sealed class TabWebView : WebView
     /// <summary>The pull ended: how far it got (px; 0 when abandoned or cancelled).</summary>
     public Action<float>? Released;
 
-    bool touching, atTop, pulling;
+    /// <summary>A drag that starts above this (px from the view's top) never pulls.</summary>
+    public Func<float>? PullsStartBelow;
+
+    bool touching, atTop, pulling, mayPull;
     float lastY, movedBy, anchorY;
 
     public TabWebView(Context context) : base(context) { }
@@ -39,6 +42,7 @@ sealed class TabWebView : WebView
             case MotionEventActions.Down:
                 touching = true;
                 atTop = pulling = false;
+                mayPull = e.GetY() >= (PullsStartBelow?.Invoke() ?? 0);
                 lastY = e.GetY();
                 movedBy = 0;
                 break;
@@ -85,7 +89,7 @@ sealed class TabWebView : WebView
     {
         base.OnOverScrolled(scrollX, scrollY, clampedX, clampedY);
         // Clamped at the top while the finger moves down: the page wants to go past its top.
-        if (touching && clampedY && scrollY == 0 && movedBy > 0)
+        if (touching && mayPull && clampedY && scrollY == 0 && movedBy > 0)
             atTop = true;
     }
 }

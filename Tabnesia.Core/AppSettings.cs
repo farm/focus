@@ -8,6 +8,7 @@ static class AppSettings
 {
     const string LockKey = "lock";
     const string ThemeKey = "theme";
+    const string FullScreenKey = "fullscreen";
     const string AdBlockKey = "adblock";
     const string PrivacyBlockKey = "privacy";
     const string CookieBlockKey = "cookies";
@@ -48,6 +49,13 @@ static class AppSettings
     {
         get => Get(ThemeKey) switch { "light" => AppTheme.Light, "dark" => AppTheme.Dark, _ => AppTheme.System };
         set => Set(ThemeKey, value switch { AppTheme.Light => "light", AppTheme.Dark => "dark", _ => "system" });
+    }
+
+    /// <summary>Run without the phone's status bar. Off by default: opt in.</summary>
+    public static bool FullScreen
+    {
+        get => Get(FullScreenKey) == "on";
+        set => Set(FullScreenKey, value ? "on" : "off");
     }
 
     /// <summary>How many hits a filter list has had, all time (key: the list's key).</summary>

@@ -19,6 +19,9 @@ public partial class MainActivity
     TextView lockTitle = null!;
     TextView lockSummary = null!;
     Switch lockSwitch = null!;
+    TextView fullScreenTitle = null!;
+    TextView fullScreenSummary = null!;
+    Switch fullScreenSwitch = null!;
     ListSetting[] listSettings = null!; // EasyList, EasyPrivacy, the Cookie List
     TextView themeTitle = null!;
     View themeChoices = null!;
@@ -46,6 +49,17 @@ public partial class MainActivity
             AppSettings.LockEnabled = !AppSettings.LockEnabled;
             UpdateSettings();
         };
+
+        fullScreenTitle = FindViewById<TextView>(Resource.Id.setting_fullscreen_title)!;
+        fullScreenSummary = FindViewById<TextView>(Resource.Id.setting_fullscreen_summary)!;
+        fullScreenSwitch = FindViewById<Switch>(Resource.Id.setting_fullscreen_switch)!;
+        FindViewById(Resource.Id.setting_fullscreen)!.Click += (_, _) =>
+        {
+            AppSettings.FullScreen = !AppSettings.FullScreen;
+            ApplySystemBars();
+            UpdateSettings();
+        };
+        ApplySystemBars();
 
         AdBlocker.Init(this); // starts parsing the lists in the background, ahead of the first page
         listSettings = new[]
@@ -140,6 +154,7 @@ public partial class MainActivity
     void UpdateSettings()
     {
         lockSwitch.Checked = AppSettings.LockEnabled;
+        fullScreenSwitch.Checked = AppSettings.FullScreen;
         // Without a screen lock there is nothing to check against, so the lock never shows.
         lockSummary.SetText(IsDeviceSecure() ? Resource.String.setting_lock_summary : Resource.String.setting_lock_no_screen_lock);
         foreach (var setting in listSettings)
@@ -303,6 +318,8 @@ public partial class MainActivity
         lockTitle.SetTextColor(foreground);
         lockSummary.SetTextColor(hint);
         themeTitle.SetTextColor(foreground);
+        fullScreenTitle.SetTextColor(foreground);
+        fullScreenSummary.SetTextColor(hint);
         UpdateThemeButtons();
 
         int[][] states = { new[] { Android.Resource.Attribute.StateChecked }, Array.Empty<int>() };
@@ -319,7 +336,7 @@ public partial class MainActivity
             setting.Update.Background = new RippleDrawable(ColorStateList.ValueOf(Color.Argb(60, accent.R, accent.G, accent.B)), pill, null);
             setting.Update.SetTextColor(foreground);
         }
-        foreach (var toggle in listSettings.Select(s => s.Toggle).Prepend(lockSwitch))
+        foreach (var toggle in listSettings.Select(s => s.Toggle).Prepend(lockSwitch).Prepend(fullScreenSwitch))
         {
             toggle.ThumbTintList = new ColorStateList(states, new int[] { accent, foreground });
             toggle.TrackTintList = new ColorStateList(states, new int[] { Color.Argb(110, accent.R, accent.G, accent.B), hint });

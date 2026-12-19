@@ -190,6 +190,13 @@ sealed class App(AndroidDriver driver)
         return (Centre(element), element.Size);
     }
 
+    /// <summary>How far below the top of the screen something starts.</summary>
+    public int Top(string id) => Retry(() => Still(() => See(id)).Location.Y);
+
+    /// <summary>Whether the phone's own status bar (clock, battery) is on screen.</summary>
+    public static bool StatusBarShows =>
+        Adb.Shell("dumpsys window | grep -m1 'InsetsSource id=.* type=statusBars'").Contains("visible=true");
+
     /// <summary>The colour at a point of the screen.</summary>
     public static Color Pixel(Point at) => Read((_, _) => at);
 
@@ -244,11 +251,14 @@ sealed class App(AndroidDriver driver)
     public bool RowEnabled(string label) =>
         Await(By.XPath($"//android.widget.TextView[@text=\"{label}\"]/.."), $"the {label} row").GetAttribute("enabled") == "true";
 
-    /// <summary>Scrolls Settings until a control is in view.</summary>
+    /// <summary>Scrolls Settings until a control is in view, ready to be tapped.</summary>
     public IWebElement ScrollTo(string id)
     {
         Await(MobileBy.AndroidUIAutomator("new UiScrollable(new UiSelector().resourceId(\"" + Package + ":id/settings_scroll\"))" +
             $".scrollIntoView(new UiSelector().resourceId(\"{Package}:id/{id}\"))"), $"{id} in Settings");
+        // Until the bounce at the end of the list is over (some 0.3 s, with everything already in
+        // place), Android takes a tap as stopping it.
+        Thread.Sleep(600);
         return See(id);
     }
 

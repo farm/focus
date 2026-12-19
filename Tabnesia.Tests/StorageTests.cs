@@ -147,8 +147,8 @@ public class StorageTests
     public void Settings_defaults()
     {
         AppSettings.Load(Files);
-        Assert.That((AppSettings.LockEnabled, AppSettings.AdBlockEnabled, AppSettings.PrivacyBlockEnabled, AppSettings.CookieBlockEnabled, AppSettings.Theme),
-            Is.EqualTo((true, true, true, false, AppTheme.System)));
+        Assert.That((AppSettings.LockEnabled, AppSettings.AdBlockEnabled, AppSettings.PrivacyBlockEnabled, AppSettings.CookieBlockEnabled, AppSettings.FullScreen, AppSettings.Theme),
+            Is.EqualTo((true, true, true, false, false, AppTheme.System)));
         Assert.That(AppSettings.GetHits("ads"), Is.Zero);
     }
 
@@ -157,23 +157,23 @@ public class StorageTests
     {
         AppSettings.Load(Files);
         AppSettings.LockEnabled = AppSettings.AdBlockEnabled = AppSettings.PrivacyBlockEnabled = false;
-        AppSettings.CookieBlockEnabled = true;
+        AppSettings.CookieBlockEnabled = AppSettings.FullScreen = true;
         AppSettings.Theme = AppTheme.Dark;
         AppSettings.SetHits("ads", 1234567);
 
         AppSettings.Load(Files);
-        Assert.That((AppSettings.LockEnabled, AppSettings.AdBlockEnabled, AppSettings.PrivacyBlockEnabled, AppSettings.CookieBlockEnabled, AppSettings.Theme),
-            Is.EqualTo((false, false, false, true, AppTheme.Dark)));
+        Assert.That((AppSettings.LockEnabled, AppSettings.AdBlockEnabled, AppSettings.PrivacyBlockEnabled, AppSettings.CookieBlockEnabled, AppSettings.FullScreen, AppSettings.Theme),
+            Is.EqualTo((false, false, false, true, true, AppTheme.Dark)));
         Assert.That(AppSettings.GetHits("ads"), Is.EqualTo(1234567));
     }
 
     [Test]
     public void Damaged_settings_fall_back_to_defaults()
     {
-        File.WriteAllLines(Path.Combine(Files, "settings.txt"), ["rubbish", "=x", "theme=purple", "lock=maybe", "hits.ads=lots", " adblock = off "]);
+        File.WriteAllLines(Path.Combine(Files, "settings.txt"), ["rubbish", "=x", "theme=purple", "lock=maybe", "fullscreen=maybe", "hits.ads=lots", " adblock = off "]);
         AppSettings.Load(Files);
-        Assert.That((AppSettings.LockEnabled, AppSettings.Theme, AppSettings.GetHits("ads"), AppSettings.AdBlockEnabled),
-            Is.EqualTo((true, AppTheme.System, 0L, false)));
+        Assert.That((AppSettings.LockEnabled, AppSettings.FullScreen, AppSettings.Theme, AppSettings.GetHits("ads"), AppSettings.AdBlockEnabled),
+            Is.EqualTo((true, false, AppTheme.System, 0L, false)));
     }
 
     // ---------------------------------------------------------------- test sessions
