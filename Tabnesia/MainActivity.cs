@@ -12,7 +12,7 @@ using Android.Widget;
 namespace Tabnesia;
 
 [Activity(
-    Label = "@string/app_name",
+    Label = "${appLabel}", // set in Tabnesia.csproj
     MainLauncher = true,
     Exported = true,
     Theme = "@style/AppTheme",

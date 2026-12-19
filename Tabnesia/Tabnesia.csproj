@@ -11,6 +11,22 @@
       To learn more, see: https://learn.microsoft.com/dotnet/core/deploying/trimming/trimming-options#trimming-granularity
     -->
     <TrimMode>full</TrimMode>
+    <_TabnesiaLabel>Tabnesia</_TabnesiaLabel>
+  </PropertyGroup>
+
+  <!--
+    A copy for testing on a phone that has the real app: dotnet build -c Release -p:TabnesiaTestCopy=true
+    Its own app ID makes it a separate app to Android, with its own data, so it can be wiped and
+    uninstalled without touching the real one. It builds into bin/test, never over the real APK.
+  -->
+  <PropertyGroup Condition="'$(TabnesiaTestCopy)' == 'true'">
+    <ApplicationId>app.tabnesia.browser.test</ApplicationId>
+    <_TabnesiaLabel>Tabnesia Test</_TabnesiaLabel>
+    <OutputPath>bin\test\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>obj\test\$(Configuration)\</IntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup>
+    <AndroidManifestPlaceholders>appLabel=$(_TabnesiaLabel)</AndroidManifestPlaceholders>
   </PropertyGroup>
 
   <ItemGroup>
