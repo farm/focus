@@ -106,32 +106,20 @@ public class TabTests : UiTest
     }
 
     [Test]
-    public void Swiping_the_address_bar_moves_between_tabs()
+    public void Flicking_the_address_bar_moves_between_tabs()
     {
         App.OpenPages("one", "two");
         var (bar, size) = App.Place("address");
         var left = new Point(bar.X - size.Width * 2 / 5, bar.Y);
         var right = new Point(bar.X + size.Width * 2 / 5, bar.Y);
 
-        App.Drag(bar, new Point(bar.X + 100, bar.Y), 600); // see The_first_quick_flick_of_the_address_bar_counts
-        Thread.Sleep(600);
-        App.Drag(left, right, 400);
+        App.Flick(left, right);
         App.AddressIs(Site.Url("page/one"));
         App.SeePage("one");
 
-        App.Drag(right, left, 400);
+        App.Flick(right, left);
         App.AddressIs(Site.Url("page/two"));
         App.SeePage("two");
-    }
-
-    [Test]
-    [Ignore("Known bug: the first quick flick after the app starts is ignored, and now and then a slower one; later ones work")]
-    public void The_first_quick_flick_of_the_address_bar_counts()
-    {
-        App.OpenPages("one", "two");
-        var (bar, size) = App.Place("address");
-        App.Drag(new Point(bar.X - size.Width / 4, bar.Y), new Point(bar.X + size.Width * 2 / 5, bar.Y), 200);
-        App.AddressIs(Site.Url("page/one"));
     }
 
     [Test]

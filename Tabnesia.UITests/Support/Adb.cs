@@ -15,13 +15,20 @@ static class Adb
     /// <summary>A shell command on the emulator. Quote anything the shell would expand.</summary>
     public static string Shell(string command) => Run("shell", command).Trim();
 
-    public static byte[] RunRaw(params string[] args)
+    /// <summary>Starts a command without waiting for it.</summary>
+    public static Process Start(params string[] args)
     {
         var start = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
         foreach (var arg in new[] { "-s", Serial }.Concat(args))
             start.ArgumentList.Add(arg);
-        using var process = Process.Start(start)!;
+        var process = Process.Start(start)!;
         process.StandardInput.Close();
+        return process;
+    }
+
+    public static byte[] RunRaw(params string[] args)
+    {
+        using var process = Start(args);
         var error = process.StandardError.ReadToEndAsync();
         using var output = new MemoryStream();
         var copy = process.StandardOutput.BaseStream.CopyToAsync(output);

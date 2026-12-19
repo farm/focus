@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
@@ -154,7 +155,32 @@ sealed class App(AndroidDriver driver)
     static Point Centre(IWebElement element) =>
         new(element.Location.X + element.Size.Width / 2, element.Location.Y + element.Size.Height / 2);
 
-    /// <summary>A finger drag; slow enough not to count as a fling unless asked.</summary>
+    /// <summary>
+    /// A quick flick, through the emulator's own touchscreen. "adb shell input swipe" won't do: it waits
+    /// for the app to handle each movement, so whenever the app is briefly busy the finger stops too,
+    /// and a flick arrives as a short drag that ends at a standstill.
+    /// </summary>
+    public static void Flick(Point from, Point to)
+    {
+        const int moves = 14, millisecondsApart = 15;
+        var clock = Stopwatch.StartNew();
+        var sent = new List<Process>();
+        for (var i = 0; i <= moves + 1; i++) // the last one lifts the finger
+        {
+            while (clock.ElapsedMilliseconds < i * millisecondsApart)
+                Thread.Sleep(1);
+            var part = Math.Min(i, moves);
+            sent.Add(Adb.Start("emu", "event", "mouse", $"{from.X + (to.X - from.X) * part / moves}",
+                $"{from.Y + (to.Y - from.Y) * part / moves}", "0", i <= moves ? "1" : "0"));
+        }
+        foreach (var process in sent)
+        {
+            process.WaitForExit();
+            process.Dispose();
+        }
+    }
+
+    /// <summary>A slow finger drag; see <see cref="Flick"/> for quick ones.</summary>
     public static void Drag(Point from, Point to, int milliseconds) =>
         Adb.Shell($"input swipe {from.X} {from.Y} {to.X} {to.Y} {milliseconds}");
 
