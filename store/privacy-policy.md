@@ -1,6 +1,6 @@
 # Tabnesia privacy policy
 
-Effective: 12 December 2026
+Effective: 19 December 2026
 
 Tabnesia is a web browser for Android. This policy explains what Tabnesia does with your
 information. The short version: we don't collect any.
@@ -16,15 +16,21 @@ While you browse, websites store cookies, cache and other data on your phone, as
 any browser. Tabnesia deletes all of it when you close the app. If Android closes Tabnesia
 before it can clean up, it deletes the data the next time it starts.
 
-Tabnesia keeps only these, on your phone and nowhere else:
+Tabnesia keeps only these, on your phone:
 
 - tabs you pin, so they reopen next time: each one's address, page title,
   back/forward history and the icons of the sites in that history
 - your settings
 - ad, tracker and cookie banner filter lists, and how many items each has blocked
 
-Uninstalling Tabnesia removes all of them. Android's backup is turned off for Tabnesia, so none
-of this is copied to your Google account or to another device.
+Uninstalling Tabnesia removes all of them.
+
+Android's backup is turned off for Tabnesia, so none of this is copied to your Google account.
+If you move to a new phone and copy your apps and data across, it may come along, straight from
+one phone to the other.
+
+Other apps can't read what Tabnesia saves, and neither can a computer connected by USB, unless
+your phone is rooted.
 
 ## Who else sees what
 

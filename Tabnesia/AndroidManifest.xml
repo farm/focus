@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <!--
-    allowBackup=false: nothing about a session may be backed up or transferred.
+    allowBackup=false: nothing is backed up to the cloud. On Android 12+ it doesn't stop transfers
+    from phone to phone, e.g. when setting up a new one. That's on purpose: it takes both phones
+    and their owner. The privacy policy says so.
     usesCleartextTraffic=true: it's a browser, plain-http sites must load.
   -->
   <application
