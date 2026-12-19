@@ -216,18 +216,36 @@ public partial class MainActivity : Activity, ITabHost
         // Full screen runs up to the top edge, around the camera.
         var fullScreen = AppSettings.FullScreen && !insets.IsVisible(WindowInsets.Type.StatusBars());
         var top = fullScreen ? 0 : bars.Top;
-        PlaceTitles(fullScreen ? insets.DisplayCutout?.BoundingRectTop : null);
+        PlaceTitles(fullScreen ? insets : null, bars);
         v.SetPadding(bars.Left, top, bars.Right, Math.Max(bars.Bottom, ime.Bottom));
         SetKeyboardUp(insets.IsVisible(WindowInsets.Type.Ime()));
         return WindowInsets.Consumed!;
     }
 
-    /// <summary>In full screen, fits the top row of our own screens around the camera.</summary>
-    void PlaceTitles(Rect? camera)
+    /// <summary>The titles' text starts this far (dp) below the top of their screens.</summary>
+    const float TitleTopDp = 16;
+
+    /// <summary>Fits the top row of our own screens around the camera and the rounded corners.</summary>
+    /// <param name="insets">The window's in full screen; null otherwise, when the status bar keeps the row clear of both.</param>
+    /// <param name="padding">What already keeps our screens off the sides.</param>
+    [System.Runtime.Versioning.SupportedOSPlatform("android30.0")]
+    void PlaceTitles(WindowInsets? insets, Insets padding)
     {
-        var (left, right) = camera is null ? (0, 0) : CameraSpace.RowMargins(camera.Left, camera.Right, Resources!.DisplayMetrics!.WidthPixels);
-        // Beside the camera, the row is at least as tall, so that what follows is clear of it too.
-        var height = left + right > 0 ? camera!.Bottom : 0;
+        var (left, right, height) = (0, 0, 0);
+        if (insets?.DisplayCutout?.BoundingRectTop is { } camera)
+        {
+            // The area has some air around the camera already: start titles just past it, as the
+            // status bar does its clock, not their whole 20 dp of padding further.
+            (left, right) = TopRow.CameraMargins(camera.Left, camera.Right, Resources!.DisplayMetrics!.WidthPixels, (int)Dp(16));
+            // Beside the camera, the row is at least as tall, so that what follows is clear of it too.
+            height = left + right > 0 ? camera.Bottom : 0;
+        }
+        if (insets is not null && OperatingSystem.IsAndroidVersionAtLeast(31))
+        {
+            int Corner(int position) => TopRow.CornerMargin(insets.GetRoundedCorner(position)?.Radius ?? 0, (int)Dp(TitleTopDp));
+            left = Math.Max(left, Corner((int)RoundedCornerPosition.TopLeft) - padding.Left);
+            right = Math.Max(right, Corner((int)RoundedCornerPosition.TopRight) - padding.Right);
+        }
         foreach (var row in new[] { (View)tabsTitle.Parent!, historyTitle, settingsTitle, aboutTitle })
         {
             var layout = (ViewGroup.MarginLayoutParams)row.LayoutParameters!;
